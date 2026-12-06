@@ -186,7 +186,8 @@ export async function montrerCouts(racine, { supabase, apercu = false } = {}) {
     const nbAl = !hum.erreur && hum.data && Array.isArray(hum.data.open) ? hum.data.open.length : 0;
     const coupe = !al.erreur && al.data.breaker_trips && al.data.breaker_trips.length > 0;
     const proche = !lim.erreur && lim.data && lim.data.caps && Object.entries(lim.data.caps).some(([k, v]) => Number(v) > 0 && (Number((lim.data.usage || {})[k]) || 0) / Number(v) >= 0.7);
-    const etat2 = nbAl || coupe ? ['danger', '⚠ À traiter', `${nbAl} alerte(s)${coupe ? ', pilote coupé' : ''}`] : proche ? ['alerte', '● Attention', 'un plafond est presque atteint'] : ['ok', '✓ Tout va bien', 'aucune alerte, plafonds respectés'];
+    const illisible = [hum, al, lim].filter((x) => x.erreur).length;
+    const etat2 = illisible ? ['inconnu', '? Indéterminé', `${illisible} contrôle(s) illisible(s) : ne pas conclure que tout va bien`] : nbAl || coupe ? ['danger', '⚠ À traiter', `${nbAl} alerte(s)${coupe ? ', pilote coupé' : ''}`] : proche ? ['alerte', '● Attention', 'un plafond est presque atteint'] : ['ok', '✓ Tout va bien', 'aucune alerte, plafonds respectés'];
     page.append(el('div', { class: `cs-etat cs-etat-${etat2[0]}`, role: 'status' }, el('strong', {}, etat2[1]), el('span', {}, etat2[2])));
     if (apercu) page.prepend(el('div', { class: 'cs-demo', role: 'note' }, 'DÉMO : données inventées, rien ne vient de la base.'));
     if (!hum.erreur && hum.data && Array.isArray(hum.data.open)) {

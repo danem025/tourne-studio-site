@@ -39,4 +39,4 @@
 .cs-kpis .cs-tuile-valeur{font-size:2rem;line-height:1.1}
 .cs-grille{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:900px){.cs-grille{grid-template-columns:1fr 1fr;align-items:start}.cs-contenu{max-width:1100px}}
 .cs-replie>summary{cursor:pointer;font-weight:700;font-size:1.05rem;min-height:32px;display:flex;align-items:center}.cs-replie[open]>summary{margin-bottom:12px}
-
+.cs-etat-inconnu{border-left-color:var(--cs-muet)}
