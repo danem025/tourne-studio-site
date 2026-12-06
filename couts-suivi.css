@@ -31,3 +31,12 @@
 .cs-courbe{max-height:240px}
 .cs-liens{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:.9rem}.cs-liens a,.cs-carte a{color:var(--cs-accent);font-weight:600}
 .cs-bandeau a,.cs-lien-bandeau{color:#fff;font-weight:700;text-decoration:underline}
+.cs-etat{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:12px 16px;border-radius:12px;border:1px solid var(--cs-bord);background:var(--cs-carte);border-left-width:6px}
+.cs-etat-ok{border-left-color:var(--cs-ok)}.cs-etat-alerte{border-left-color:var(--cs-alerte)}.cs-etat-danger{border-left-color:var(--cs-danger)}
+.cs-titre-section{margin:8px 0 0;font-size:1.1rem}
+.cs-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.cs-kpis .cs-tuile{background:var(--cs-carte);padding:16px}.cs-kpis .cs-tuile:first-child{border-color:var(--cs-accent);border-width:2px}
+.cs-kpis .cs-tuile-valeur{font-size:2rem;line-height:1.1}
+.cs-grille{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:900px){.cs-grille{grid-template-columns:1fr 1fr;align-items:start}.cs-contenu{max-width:1100px}}
+.cs-replie>summary{cursor:pointer;font-weight:700;font-size:1.05rem;min-height:32px;display:flex;align-items:center}.cs-replie[open]>summary{margin-bottom:12px}
+

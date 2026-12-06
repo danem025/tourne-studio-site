@@ -40,6 +40,7 @@ async function rpc(supabase, nom, args) {
 }
 
 function carte(titre, ...contenu) { return el('section', { class: 'cs-carte' }, el('h2', {}, titre), ...contenu); }
+function replie(titre, ...contenu) { return el('details', { class: 'cs-carte cs-replie' }, el('summary', {}, titre), ...contenu); }
 function indispo(titre, r) { return carte(titre, el('p', { class: 'cs-muet' }, r.message && /not_authorized/.test(r.message) ? 'Accès réservé à l’administrateur.' : 'Information indisponible pour le moment.')); }
 function vide(msg) { return el('p', { class: 'cs-muet' }, msg); }
 function tableau(entetes, lignes) {
@@ -152,7 +153,7 @@ function carteLimites(lim, ov) {
 }
 
 function carteNonMesure() {
-  return carte('Ce qui n’est pas mesuré ici',
+  return replie('Ce qui n’est pas mesuré ici',
     el('p', { class: 'cs-muet' }, 'Cette page ne compte que les services payants appelés par le pipeline (ElevenLabs, OpenAI). Ne sont PAS mesurés automatiquement, faute de source de données dans la base :'),
     el('ul', {}, el('li', {}, 'GitHub (minutes d’exécution des workflows, stockage) : dépend de l’offre du compte. ', el('a', { href: 'https://github.com/settings/billing', target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir la facturation GitHub')),
       el('li', {}, 'Supabase (base, stockage, fonctions) : ', el('a', { href: 'https://supabase.com/dashboard', target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le tableau de bord Supabase')),
@@ -182,6 +183,11 @@ export async function montrerCouts(racine, { supabase, apercu = false } = {}) {
     page.append(el('header', { class: 'cs-entete' }, el('div', {}, el('p', { class: 'cs-sur' }, 'SUIVI'), el('h1', {}, 'Coûts & suivi'), el('p', { class: 'cs-muet' }, 'Dépenses par plateforme, plafonds, livres terminés. Dollars US, jours en heure UTC.')),
       el('div', { class: 'cs-periodes' }, el('div', { class: 'cs-bascule', role: 'group', 'aria-label': 'Période' }, boutons), choix)));
     page.append(el('nav', { class: 'cs-liens', 'aria-label': 'Autres pages' }, el('span', { class: 'cs-muet' }, 'Aller à :'), [['overview', 'Vue d’ensemble'], ['books', 'Livres'], ['queue', 'File de traitement'], ['logs', 'Journal']].map(([v, n]) => el('a', { href: `?page=${v}`, 'data-view': v }, n))));
+    const nbAl = !hum.erreur && hum.data && Array.isArray(hum.data.open) ? hum.data.open.length : 0;
+    const coupe = !al.erreur && al.data.breaker_trips && al.data.breaker_trips.length > 0;
+    const proche = !lim.erreur && lim.data && lim.data.caps && Object.entries(lim.data.caps).some(([k, v]) => Number(v) > 0 && (Number((lim.data.usage || {})[k]) || 0) / Number(v) >= 0.7);
+    const etat2 = nbAl || coupe ? ['danger', '⚠ À traiter', `${nbAl} alerte(s)${coupe ? ', pilote coupé' : ''}`] : proche ? ['alerte', '● Attention', 'un plafond est presque atteint'] : ['ok', '✓ Tout va bien', 'aucune alerte, plafonds respectés'];
+    page.append(el('div', { class: `cs-etat cs-etat-${etat2[0]}`, role: 'status' }, el('strong', {}, etat2[1]), el('span', {}, etat2[2])));
     if (apercu) page.prepend(el('div', { class: 'cs-demo', role: 'note' }, 'DÉMO : données inventées, rien ne vient de la base.'));
     if (!hum.erreur && hum.data && Array.isArray(hum.data.open)) {
       page.append(hum.data.open.length
@@ -194,14 +200,16 @@ export async function montrerCouts(racine, { supabase, apercu = false } = {}) {
     }
 
     // Tableau de bord de la période : total + par plateforme
+    let graphique = null; let detailPlateformes = null;
     if (cur.erreur) page.append(indispo('Dépenses', cur));
     else {
       const rows = cur.data.rows; const T = totaux(rows); const P = prev.erreur ? null : totaux(prev.data.rows);
       const tuiles = el('div', { class: 'cs-tuiles' }, tuile('Total dépensé', usd(T.total), 'Facturé connu + réservé', P ? evolution(T.total, P.total) : 'Comparaison indisponible',
         T.inconnus ? `PARTIEL : ${T.inconnus} montant(s) facturé(s) inconnu(s), non compté(s).` : null, T.attente ? `${T.attente} requête(s) en attente de règlement.` : null));
       for (const pf of PLATEFORMES) { const x = totaux(rows, pf.services); tuiles.append(tuile(pf.nom, usd(x.total), `${pct(x.total, T.total)} du total`, `${x.requetes} requête(s), ${x.echecs} en échec`, x.inconnus ? `PARTIEL : ${x.inconnus} inconnu(s)` : null)); }
-      page.append(carte(plg.etiquette, tuiles, el('p', { class: 'cs-muet' }, `Du ${jourFr(plg.debut)} au ${jourFr(plg.fin)}. Estimé voix sur la période : ${usd(T.estime)} (prévision, non facturée).`)));
-      page.append(carte(plg.granularite === 'day' ? 'Dépense par jour' : 'Dépense par mois', courbe(rows, plg), el('p', { class: 'cs-muet' }, 'Courbe = facturé connu + réservé. Les montants facturés inconnus ne sont jamais comptés comme zéro.')));
+      tuiles.classList.add('cs-kpis');
+      page.append(el('h2', { class: 'cs-titre-section' }, plg.etiquette), tuiles, el('p', { class: 'cs-muet' }, `Du ${jourFr(plg.debut)} au ${jourFr(plg.fin)}. Estimé voix sur la période : ${usd(T.estime)} (prévision, non facturée).`));
+      graphique = carte(plg.granularite === 'day' ? 'Dépense par jour' : 'Dépense par mois', courbe(rows, plg), el('p', { class: 'cs-muet' }, 'Facturé connu + réservé. Un montant inconnu n’est jamais compté comme zéro.'));
       const lignes = [];
       for (const pf of PLATEFORMES) {
         const x = totaux(rows, pf.services);
@@ -209,29 +217,30 @@ export async function montrerCouts(racine, { supabase, apercu = false } = {}) {
         for (const s of pf.services) { const y = totaux(rows, [s]); lignes.push(['   ' + NOMS[s], y.requetes, usd(y.estime), usd(y.reserve), usd(y.facture), usd(y.total), pct(y.total, T.total)]); }
       }
       lignes.push([el('strong', {}, 'TOTAL'), T.requetes, usd(T.estime), usd(T.reserve), usd(T.facture), el('strong', {}, usd(T.total)), '100 %']);
-      page.append(carte('Détail par plateforme et par service', rows.length ? tableau(['Plateforme / service', 'Requêtes', 'Estimé', 'Réservé', 'Facturé', 'Total', 'Part'], lignes) : vide('Aucune dépense sur cette période.'),
-        el('p', { class: 'cs-muet' }, 'Estimé = prévision. Réservé = montant bloqué avant l’appel. Facturé = montant réellement facturé par le service. Total = facturé + réservé.')));
+      detailPlateformes = replie('Détail par plateforme et par service', rows.length ? tableau(['Plateforme / service', 'Requêtes', 'Estimé', 'Réservé', 'Facturé', 'Total', 'Part'], lignes) : vide('Aucune dépense sur cette période.'),
+        el('p', { class: 'cs-muet' }, 'Estimé = prévision. Réservé = montant bloqué avant l’appel. Facturé = montant réellement facturé par le service. Total = facturé + réservé.'));
     }
 
-    page.append(carteLimites(lim, ov));
+    page.append(el('div', { class: 'cs-grille' }, graphique, carteLimites(lim, ov)));
+    if (detailPlateformes) page.append(detailPlateformes);
     // Plafonds mensuels par service : seulement s'il en existe de déclarés.
-    if (!ov.erreur && ov.data.services.some((s) => s.month_cap_usd != null)) page.append(carte('Plafonds mensuels par service (mois en cours)', barres(ov.data.services)));
-    page.append(ch.erreur ? indispo('Changements de plafond', ch) : carte('Changements de plafond',
+    if (!ov.erreur && ov.data.services.some((s) => s.month_cap_usd != null)) page.append(replie('Plafonds mensuels par service (mois en cours)', barres(ov.data.services)));
+    page.append(ch.erreur ? indispo('Changements de plafond', ch) : replie('Changements de plafond',
       ch.data.length ? tableau(['Quand', 'Service', 'Plafond', 'Ancien', 'Nouveau', 'Qui', 'Pourquoi'],
         ch.data.map((c) => [(c.heure_connue === false ? jourFr(c.changed_at) : dateFr(c.changed_at)) + (c.date_certaine ? '' : ' (date approchée)'), SERVICES_PLAFOND[c.service_key] || 'Service', UNITES[c.period_kind] || '', usd(c.old_usd), usd(c.new_usd), c.changed_by, `${c.reason}${c.reference ? ' — ' + c.reference : ''}`])) : vide('Aucun changement enregistré.')));
     page.append(carteNonMesure());
 
     if (lv.erreur) page.append(indispo('Livres terminés', lv));
     else {
-      page.append(carte('Lots (coût = facturé connu + réservé)', tableau(['Groupe', 'Livres', 'Terminés', 'Coût total', 'Moyenne par livre'],
+      page.append(replie('Lots (coût = facturé connu + réservé)', tableau(['Groupe', 'Livres', 'Terminés', 'Coût total', 'Moyenne par livre'],
         lv.data.batches.map((b) => [b.batch === 'lot_de_test' ? 'Lot de test' : 'Livres historiques', b.books, b.finished_books, usd(b.total_usd) + (b.total_is_partial ? ` (partiel : ${b.charged_unknown_requests} montant(s) inconnu(s))` : '') + (b.charged_pending_requests ? ` (dont ${b.charged_pending_requests} en attente de règlement)` : ''), usd(b.avg_usd_per_book) + (b.total_is_partial ? ' (partielle)' : '')]))));
-      page.append(carte('Livres terminés', lv.data.finished_books.length ? tableau(['Livre', 'Pages', 'Étapes', 'Durée machine', 'Voix', 'Scribe', 'Visuel', 'Fiche', 'Total'],
+      page.append(replie('Livres terminés', lv.data.finished_books.length ? tableau(['Livre', 'Pages', 'Étapes', 'Durée machine', 'Voix', 'Scribe', 'Visuel', 'Fiche', 'Total'],
         lv.data.finished_books.map((b) => [b.title + (b.is_test ? ' (test)' : ''), b.pages ?? '—', `${b.stages_ok}/${b.stages_total}`, duree(b.machine_seconds), usd(b.voice_usd), usd(b.scribe_usd), usd(b.visual_usd), usd(b.metadata_usd), usd(b.total_usd) + (b.charged_unknown_requests ? ` (+ ${b.charged_unknown_requests} inconnu(s))` : '') + (b.charged_pending_requests ? ` (${b.charged_pending_requests} en attente)` : '')])) : vide('Aucun livre terminé.')));
     }
     if (sante.erreur) page.append(carte('Blocages récents', el('p', { class: 'cs-muet' }, 'Non disponible avec ce compte (le rapport de santé est réservé au service). Voir la page Journal.')));
     else {
       const codes = Object.entries(sante.data.blocked_or_failed_stages_24h_by_code || {});
-      page.append(carte('Blocages des dernières 24 h', codes.length ? tableau(['Type', 'Nombre'], codes.map(([k, v]) => [CLASSES[k] || 'Autre', v])) : vide('Aucun blocage.'),
+      page.append(replie('Blocages des dernières 24 h', codes.length ? tableau(['Type', 'Nombre'], codes.map(([k, v]) => [CLASSES[k] || 'Autre', v])) : vide('Aucun blocage.'),
         el('p', { class: 'cs-muet' }, `Étapes trop longues : ${sante.data.running_longer_than_45min} · En attente sans suite : ${sante.data.pending_without_active_outbox_30min} · Pilote : ${sante.data.autopilot_mode}`)));
     }
     racine.replaceChildren(page);
