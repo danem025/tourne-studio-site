@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ec">
+  <title>Tourne Studio — production</title>
+  <link rel="stylesheet" href="/styles.css?v=20261206-1">
+  <link rel="stylesheet" href="/couts-suivi.css?v=20261206-1">
+</head>
+<body>
+  <div id="login" class="login-shell" hidden>
+    <main class="login-card">
+      <div class="brand-mark">T</div>
+      <p class="eyebrow">ESPACE PRIVÉ</p>
+      <h1>Tourne Studio</h1>
+      <p class="muted">Le studio de production des histoires audio.</p>
+      <form id="login-form">
+        <label for="email">Adresse e-mail autorisée</label>
+        <input id="email" type="email" autocomplete="email" required value="danymarrache@gmail.com" placeholder="danymarrache@gmail.com">
+        <small class="login-hint">Utilisez l’adresse exacte du compte qui a été invité.</small>
+        <button class="button primary full" type="submit">Recevoir mon lien de connexion</button>
+      </form>
+      <p id="login-message" class="form-message" role="status"></p>
+      <p class="security-note">Accès réservé. Les livres originaux restent dans un espace privé.</p>
+    </main>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="?page=overview" data-view="overview" aria-label="Tourne Studio accueil"><span class="brand-mark">T</span><span>tourne<span class="brand-light"> studio</span></span></a>
+      <div class="workspace-label">PRODUCTION</div>
+      <nav aria-label="Navigation principale">
+        <a class="nav-item active" href="?page=overview" data-view="overview" title="Vue d’ensemble"><span>▦</span> Vue d’ensemble</a>
+        <a class="nav-item" href="?page=books" data-view="books" title="Livres"><span>▤</span> Livres <span class="nav-count" id="nav-book-count">0</span></a>
+        <a class="nav-item" href="?page=queue" data-view="queue" title="File de traitement"><span>◷</span> File de traitement</a>
+        <a class="nav-item" href="?page=logs" data-view="logs" title="Journal"><span>≡</span> Journal</a>
+        <a class="nav-item" href="?page=couts" data-view="couts" title="Coûts &amp; suivi"><span>$</span> Coûts &amp; suivi</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="green-dot"></span> Projet isolé · Supabase Frankfurt <button id="sign-out" class="sign-out">Déconnexion</button></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div><a class="crumb" href="?page=overview" data-view="overview">Tourne Studio</a><span class="crumb-sep">/</span><span id="current-crumb">Vue d’ensemble</span></div><div class="profile"><span class="green-dot"></span><span id="user-email"></span></div></header>
+      <section id="view-overview" class="view">
+        <div class="page-heading"><div><p class="eyebrow">STUDIO DE PRODUCTION</p><h1>Vue d’ensemble</h1><p class="muted">Les livres reçus, les traitements et les points à vérifier.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter un livre</button></div>
+        <p class="page-links">Voir aussi : <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a> · <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
+        <div class="stat-grid">
+          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon lavender">▤</span><div><span class="stat-label">Livres reçus</span><strong id="stat-total">0</strong></div></a>
+          <a class="stat-card" href="?page=queue" data-view="queue"><span class="stat-icon blue">◷</span><div><span class="stat-label">En file</span><strong id="stat-queued">0</strong></div></a>
+          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon amber">⚑</span><div><span class="stat-label">À vérifier</span><strong id="stat-review">0</strong></div></a>
+          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon mint">✓</span><div><span class="stat-label">Prêts / publiés</span><strong id="stat-done">0</strong></div></a>
+        </div>
+        <div class="section-heading"><div><h2>Activité récente</h2><p class="muted">Chaque livre garde son propre historique.</p></div><button class="text-button" data-view="books">Tous les livres <span>→</span></button></div>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>LIVRE</th><th>AJOUTÉ LE</th><th>TAILLE PDF</th><th>ÉTAPE</th><th>ÉTAT</th></tr></thead><tbody id="recent-books"></tbody></table></div><div id="overview-empty" class="empty-state"><div class="empty-icon">▧</div><h3>Le studio est prêt</h3><p>Déposez un PDF. Le studio prépare automatiquement la fiche et le livre.</p><button class="button primary" data-action="new-book">Ajouter un premier livre</button></div></div>
+        <div class="notice"><span>ⓘ</span><div><strong>Traitement automatique</strong><p>Le PDF original reste privé. Les pages, le texte et les informations du livre sont extraits en arrière-plan; les étapes, contrôles et éventuels blocages sont consignés dans sa fiche.</p></div></div>
+      </section>
+
+      <section id="view-books" class="view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">CATALOGUE DE PRODUCTION</p><h1>Livres</h1><p class="muted">Une fiche indépendante par livre.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter un livre</button></div>
+        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
+        <div id="books-list" class="book-list"></div><div id="books-empty" class="panel empty-state"><div class="empty-icon">▧</div><h3>Aucun livre pour le moment</h3><p>Importez un PDF pour commencer une nouvelle production.</p><button class="button primary" data-action="new-book">Ajouter un livre</button></div>
+      </section>
+
+      <section id="view-queue" class="view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">TRAITEMENT DES LIVRES</p><h1>File de traitement</h1><p class="muted">Demandes enregistrées et progression de chaque run.</p></div><span class="status-pill done-pill"><i></i> Déclenchement immédiat à l’import</span></div>
+        <p class="page-links">Voir aussi : <a href="?page=books" data-view="books">Livres</a> · <a href="?page=logs" data-view="logs">Journal</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a></p>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>LIVRE</th><th>CRÉÉ</th><th>RUN</th><th>STATUT</th><th>JOB ID</th></tr></thead><tbody id="queue-rows"></tbody></table></div><div id="queue-empty" class="empty-state"><div class="empty-icon">◷</div><h3>La file est vide</h3><p>Les prochains imports apparaîtront ici.</p></div></div>
+        <div class="notice"><span>⚙</span><div><strong>Traitement des nouveaux PDF</strong><p>Les PDF en file sont pris automatiquement. Le studio garde l’original privé et affiche ici les extractions, les contrôles qualité et toute étape qui demande une reprise.</p></div></div>
+      </section>
+
+      <section id="view-couts" class="view" hidden></section>
+
+      <section id="view-logs" class="view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">TRAÇABILITÉ</p><h1>Journal</h1><p class="muted">Les événements et erreurs du studio.</p></div><button id="refresh-logs" class="button secondary">Actualiser</button></div>
+        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=books" data-view="books">Livres</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a></p>
+        <div id="logs-list" class="log-list"></div><div id="logs-empty" class="panel empty-state"><div class="empty-icon">≡</div><h3>Aucun événement</h3><p>Les événements de production s’afficheront ici.</p></div>
+      </section>
+
+      <section id="view-book" class="view" hidden>
+        <div class="book-nav"><button id="book-back" class="back-button">← Livres</button><a class="back-button" href="?page=couts" data-view="couts">Coûts &amp; suivi →</a><a class="back-button" href="?page=logs" data-view="logs">Journal →</a></div><div id="book-detail"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="upload-dialog" class="modal">
+    <form id="upload-form" method="dialog">
+      <button type="button" class="modal-close" id="close-upload" aria-label="Fermer">×</button>
+      <p class="eyebrow">NOUVELLE PRODUCTION</p><h2>Ajouter un livre</h2><p class="muted">Dépose le PDF. Le studio en extrait le texte, les pages et les informations du livre.</p>
+      <label class="upload-drop" for="pdf-file"><span class="upload-icon">↑</span><strong id="file-name">Choisir un PDF ou le déposer ici</strong><small id="pdf-file-help">PDF uniquement · 50 Mo maximum</small><input id="pdf-file" type="file" accept="application/pdf,.pdf" required aria-describedby="pdf-file-help"></label>
+      <div id="upload-progress" class="progress-wrap" hidden><div class="progress-caption"><span id="upload-status">Préparation…</span><span id="upload-percent">0 %</span></div><div class="progress-track"><span id="upload-progress-bar"></span></div></div>
+      <p id="upload-message" class="form-message" role="status"></p>
+      <div class="modal-actions"><button type="button" class="button secondary" id="cancel-upload">Annuler</button><button id="upload-submit" class="button primary" type="submit">Importer et mettre en file</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js?v=20261206-1"></script>
+</body>
+</html>
