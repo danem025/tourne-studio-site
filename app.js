@@ -858,7 +858,7 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
 
 $('#login-form').addEventListener('submit',async ev=>{
   ev.preventDefault();const email=$('#email').value.trim().toLowerCase();const message=$('#login-message');message.className='form-message';message.textContent='Envoi du lien…';
-  const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin}});
+  const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+window.location.pathname.replace(/[^/]*$/,'')}});
   if(error){
     const reason=(error.message||'').toLowerCase();
     message.classList.add('error');
