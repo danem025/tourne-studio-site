@@ -131,3 +131,8 @@ a.crumb{color:#9aa5a3}a.crumb:hover{text-decoration:underline}
 .book-nav{display:flex;gap:20px;flex-wrap:wrap}
 @media(max-width:900px){.nav-item{flex-direction:column;font-size:9px;gap:3px;text-align:center;line-height:1.15}.nav-item>span:first-child{font-size:16px}}
 
+
+.offer-choice{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 14px;margin:12px 0;display:grid;gap:6px}
+.offer-choice legend{font-weight:700;padding:0 4px}
+.offer-choice label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.offer-choice input:disabled+strong,.offer-choice label:has(input:disabled){opacity:.55;cursor:default}
