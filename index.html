@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ec">
   <title>Tourne Studio — production</title>
-  <link rel="stylesheet" href="styles.css?v=20261211-2">
+  <link rel="stylesheet" href="styles.css?v=20261211-3">
   <link rel="stylesheet" href="couts-suivi.css?v=20261206-2">
 </head>
 <body>
@@ -92,7 +92,8 @@
         <label><input type="radio" name="voice_mode" value="single" checked> <strong>Une voix</strong> · un narrateur pour tout le livre</label>
         <label><input type="radio" name="voice_mode" value="multi"> <strong>Plusieurs voix</strong> · une voix par personnage</label>
         <label class="offer-check"><input type="checkbox" name="with_music"> <strong>Musique</strong> · en fond, dans le mode Écouter</label>
-        <label class="offer-check"><input type="checkbox" name="with_effects"> <strong>Effets sonores et ambiance</strong></label>
+        <label class="offer-check"><input type="checkbox" name="with_ambience"> <strong>Ambiance</strong> · un fond sonore continu sous chaque page</label>
+        <label class="offer-check"><input type="checkbox" name="with_effects"> <strong>Effets sonores</strong> · des bruits ponctuels calés sur un mot</label>
       </fieldset>
       <div id="upload-progress" class="progress-wrap" hidden><div class="progress-caption"><span id="upload-status">Préparation…</span><span id="upload-percent">0 %</span></div><div class="progress-track"><span id="upload-progress-bar"></span></div></div>
       <p id="upload-message" class="form-message" role="status"></p>
@@ -101,6 +102,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261211-2"></script>
+  <script type="module" src="app.js?v=20261211-3"></script>
 </body>
 </html>
