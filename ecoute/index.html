@@ -85,7 +85,8 @@ const GAP_MS=700;            // court silence entre deux pages
 const FRONT=new Set(['front_cover','back_cover','title_page','copyright','credits','imprint','front_matter','back_matter','dedication','colophon','endpaper','contents']);
 const $=s=>document.querySelector(s), voice=$('#voice'), bed=$('#bed');
 const params=new URLSearchParams(location.search);
-let catalog=[], item=null, tracks=[], idx=0, playing=false, gapTimer=null, offsets=[], totalSec=0, musicBase=0.18;
+let catalog=[], item=null, tracks=[], idx=0, playing=false, gapTimer=null, offsets=[], totalSec=0, musicBase=0.18, started=false;
+const LOUD=0.55, LEAD_MS=4500;   // règle de Dany : forte avant la voix et après la fin, basse pendant l'histoire
 
 const fmt=s=>!isFinite(s)?'0:00':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -114,7 +115,7 @@ function goLibrary(){pause();bed.pause();history.replaceState({},'',location.pat
 
 function openBook(id){
   item=catalog.find(x=>x.book.id===id); if(!item) return goLibrary();
-  tracks=buildTracks(item); idx=0; offsets=[]; totalSec=0;
+  tracks=buildTracks(item); idx=0; started=false; offsets=[]; totalSec=0;
   for(const t of tracks){offsets.push(totalSec); totalSec+=t.dur}
   const b=item.book, a=b.authors||{};
   $('#title').textContent=b.title;
@@ -122,7 +123,7 @@ function openBook(id){
   $('#total').textContent=fmt(totalSec);
   $('#tracks').innerHTML=tracks.map((t,i)=>`<li><button onclick="jump(${i})"><span class="n">${i+1}</span><span class="t">${esc(t.label)}</span><span class="d">${fmt(t.dur)}</span></button></li>`).join('');
   const music=params.get('music')||item.music?.url||'';
-  musicBase=Number(item.music?.volume)||0.18;
+  musicBase=Number(item.music?.volume)||0.11;
   bed.src=music||''; $('#musicCtl').classList.toggle('hidden',!music);
   const u=new URL(location.href); u.searchParams.set('book',id); history.replaceState({},'',u);
   $('#library').classList.add('hidden'); $('#player').classList.remove('hidden'); window.scrollTo(0,0);
@@ -145,13 +146,21 @@ function fadeBed(to,ms=1200){
   const tick=now=>{const k=Math.min(1,(now-t0)/ms);bed.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k<1)requestAnimationFrame(tick);else if(to===0)bed.pause()};
   requestAnimationFrame(tick);
 }
-const bedLevel=()=>musicBase*Number($('#musicVol').value)/100;
+const bedLevel=()=>musicBase*vol();
 
 function play(){
   if(!tracks.length) return; playing=true; setIcon();
+  if(bed.src&&!started&&idx===0&&!voice.currentTime){
+    // Ouverture : la musique seule, forte, puis elle descend sous la voix.
+    started=true; bed.currentTime=0; bed.volume=0; bed.play().catch(()=>{}); fadeBed(LOUD*vol(),1500);
+    gapTimer=setTimeout(()=>{fadeBed(bedLevel(),1500);voice.play().catch(()=>{playing=false;setIcon()})},LEAD_MS);
+    return;
+  }
+  started=true;
   voice.play().catch(()=>{playing=false;setIcon()});
   if(bed.src){if(bed.paused){bed.volume=0;bed.play().catch(()=>{})} fadeBed(bedLevel())}
 }
+const vol=()=>Number($('#musicVol').value)/100;
 function pause(){playing=false;clearTimeout(gapTimer);voice.pause();fadeBed(0,500);setIcon()}
 function toggle(){playing?pause():play()}
 function step(d){load(idx+d,playing)}
@@ -160,7 +169,9 @@ function setIcon(){$('#playIcon').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v
 
 voice.addEventListener('ended',()=>{
   if(idx<tracks.length-1){gapTimer=setTimeout(()=>load(idx+1,true),GAP_MS)}
-  else{playing=false;setIcon();$('#now').textContent='Fin de l’histoire';setTimeout(()=>fadeBed(0,4000),1500)}
+  else{playing=false;setIcon();$('#now').textContent='Fin de l’histoire';started=false;
+    // Fin : la musique remonte, puis s'éteint doucement.
+    fadeBed(LOUD*vol(),1500);setTimeout(()=>fadeBed(0,3500),6500)}
 });
 voice.addEventListener('loadedmetadata',()=>{
   const t=tracks[idx]; if(!t||!isFinite(voice.duration)||Math.abs(t.dur-voice.duration)<0.5) return;
