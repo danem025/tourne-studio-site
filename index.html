@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ec">
   <title>Tourne Studio — production</title>
-  <link rel="stylesheet" href="styles.css?v=20261210-3">
+  <link rel="stylesheet" href="styles.css?v=20261211-1">
   <link rel="stylesheet" href="couts-suivi.css?v=20261206-2">
 </head>
 <body>
@@ -90,7 +90,7 @@
       <label class="upload-drop" for="pdf-file"><span class="upload-icon">↑</span><strong id="file-name">Choisir un PDF ou le déposer ici</strong><small id="pdf-file-help">PDF uniquement · 50 Mo maximum</small><input id="pdf-file" type="file" accept="application/pdf,.pdf" required aria-describedby="pdf-file-help"></label>
       <fieldset class="offer-choice"><legend>Offre de production</legend>
         <label><input type="radio" name="offer" value="basic" checked> <strong>Basic</strong> · une voix</label>
-        <label><input type="radio" name="offer" value="basic_plus" disabled> <strong>Basic+</strong> · une voix, fond sonore et effets <small>(bientôt)</small></label>
+        <label><input type="radio" name="offer" value="basic_plus"> <strong>Basic+</strong> · une voix, fond sonore et effets</label>
         <label><input type="radio" name="offer" value="pro"> <strong>Pro</strong> · une voix par personnage</label>
       </fieldset>
       <div id="upload-progress" class="progress-wrap" hidden><div class="progress-caption"><span id="upload-status">Préparation…</span><span id="upload-percent">0 %</span></div><div class="progress-track"><span id="upload-progress-bar"></span></div></div>
@@ -100,6 +100,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261210-3"></script>
+  <script type="module" src="app.js?v=20261211-1"></script>
 </body>
 </html>
