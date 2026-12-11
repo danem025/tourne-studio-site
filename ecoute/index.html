@@ -162,6 +162,11 @@ voice.addEventListener('ended',()=>{
   if(idx<tracks.length-1){gapTimer=setTimeout(()=>load(idx+1,true),GAP_MS)}
   else{playing=false;setIcon();$('#now').textContent='Fin de l’histoire';setTimeout(()=>fadeBed(0,4000),1500)}
 });
+voice.addEventListener('loadedmetadata',()=>{
+  const t=tracks[idx]; if(!t||!isFinite(voice.duration)||Math.abs(t.dur-voice.duration)<0.5) return;
+  t.dur=voice.duration; offsets=[]; totalSec=0; for(const x of tracks){offsets.push(totalSec); totalSec+=x.dur}
+  $('#total').textContent=fmt(totalSec); const d=document.querySelectorAll('#tracks .d')[idx]; if(d) d.textContent=fmt(t.dur);
+});
 voice.addEventListener('timeupdate',()=>{
   const pos=(offsets[idx]||0)+(voice.currentTime||0);
   $('#elapsed').textContent=fmt(pos);
