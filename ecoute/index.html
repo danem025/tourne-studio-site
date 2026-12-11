@@ -86,7 +86,7 @@ const FRONT=new Set(['front_cover','back_cover','title_page','copyright','credit
 const $=s=>document.querySelector(s), voice=$('#voice'), bed=$('#bed');
 const params=new URLSearchParams(location.search);
 let catalog=[], item=null, tracks=[], idx=0, playing=false, gapTimer=null, offsets=[], totalSec=0, musicBase=0.18, started=false;
-const LOUD=0.55, LEAD_MS=4500;   // règle de Dany : forte avant la voix et après la fin, basse pendant l'histoire
+const LOUD=0.22, LEAD_MS=4500;   // règle de Dany : forte avant la voix et après la fin, basse pendant l'histoire
 
 const fmt=s=>!isFinite(s)?'0:00':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -123,7 +123,7 @@ function openBook(id){
   $('#total').textContent=fmt(totalSec);
   $('#tracks').innerHTML=tracks.map((t,i)=>`<li><button onclick="jump(${i})"><span class="n">${i+1}</span><span class="t">${esc(t.label)}</span><span class="d">${fmt(t.dur)}</span></button></li>`).join('');
   const music=params.get('music')||item.music?.url||'';
-  musicBase=Number(item.music?.volume)||0.11;
+  musicBase=Number(item.music?.volume)||0.035;
   bed.src=music||''; $('#musicCtl').classList.toggle('hidden',!music);
   const u=new URL(location.href); u.searchParams.set('book',id); history.replaceState({},'',u);
   $('#library').classList.add('hidden'); $('#player').classList.remove('hidden'); window.scrollTo(0,0);
