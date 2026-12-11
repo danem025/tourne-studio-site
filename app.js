@@ -15,6 +15,7 @@ function optionsLabel(book){
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { clearResumableUpload, uploadResumablePdf } from './resumable-upload.mjs?v=20261116-1';
 import { retryUnavailableReason } from './retry-capability.mjs?v=20261121-1';
+import { MAX_PDF_BYTES, batchEstimate, collectBooks, runPool } from './batch-intake.mjs?v=20261211-1';
 
 const CONFIG = window.TOURNE_STUDIO_CONFIG || {};
 const STAGES = [
@@ -275,7 +276,7 @@ async function refreshAll() {
   const err=[b.error,j.error,e.error].find(Boolean);
   if(err){notify(`Erreur de chargement : ${err.message}`);return;}
   books=b.data||[]; jobs=j.data||[]; events=e.data||[]; readerReleaseStages=p.error?[]:(p.data||[]);
-  renderOverview(); renderBooks(); renderQueue(); renderLogs();
+  renderOverview(); renderBooks(); renderQueue(); renderLogs(); refreshQueue();
   $('#nav-book-count').textContent=books.length;
   const requestedBookId=new URL(window.location.href).searchParams.get('book');
   if(requestedBookId){
@@ -304,10 +305,6 @@ function stageFor(status) { return status==='uploading'?'Import PDF':status==='q
 function renderBooks() {
   $('#books-empty').hidden=books.length>0;
   $('#books-list').innerHTML=books.map(b=>`<article class="book-card" data-book="${b.id}"><span class="book-cover">▤</span><div class="book-meta"><h3>${esc(b.title)}</h3><p>${esc(b.source_filename)} · ${fmtSize(b.source_bytes)} · ${fmtDate(b.created_at)}</p></div><span class="book-card-status">${bookStatusPill(b)}</span><span aria-hidden="true">→</span></article>`).join('');
-}
-function renderQueue() {
-  $('#queue-empty').hidden=jobs.length>0;
-  $('#queue-rows').innerHTML=jobs.map(j=>`<tr><td><strong>${esc(j.books?.title||'Livre')}</strong></td><td>${fmtDate(j.created_at)}</td><td>${j.processing_runs?.run_number||1}</td><td>${pill(j.status)}</td><td><span class="queue-label">${esc(j.id.slice(0,8))}…</span></td></tr>`).join('');
 }
 function renderLogs() {
   $('#logs-empty').hidden=events.length>0;
@@ -695,7 +692,7 @@ async function updateEditorialStage(bookId) {
   }).eq('run_id',runResult.data.id).eq('stage_key','editorial_gate');
 }
 
-function openUpload() { $('#upload-message').textContent='';$('#upload-message').className='form-message';$('#upload-progress').hidden=true;$('#upload-dialog').showModal(); }
+function openUpload() { if(!batchRunning){resetUploadForm();$('#upload-message').textContent='';$('#upload-message').className='form-message';}$('#upload-dialog').showModal(); }
 function progress(percent,label) { $('#upload-progress').hidden=false;$('#upload-progress-bar').style.width=`${percent}%`;$('#upload-percent').textContent=`${Math.round(percent)} %`;$('#upload-status').textContent=label; }
 function sha256(file) { return new Promise(async(resolve,reject)=>{try{const data=await file.arrayBuffer();const hash=await crypto.subtle.digest('SHA-256',data);resolve([...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join(''));}catch(e){reject(e)}}); }
 function uploadPdf(file,path,onProgress) {
@@ -783,109 +780,176 @@ async function persistBookTaxonomies(bookId,{author,illustrator,publisher,series
   const assignments=(data||[]).map(v=>({book_id:bookId,taxonomy_value_id:v.id}));
   if(assignments.length){const result=await supabase.from('book_taxonomy_assignments').upsert(assignments,{onConflict:'book_id,taxonomy_value_id',ignoreDuplicates:true});if(result.error)throw result.error;}
 }
-async function handleUpload(ev) {
+// ---------------------------------------------------------------- Dépôt par lots (un PDF, plusieurs PDF ou un ZIP)
+let batchPicked={items:[],skipped:[]},batchRunning=false,batchEstimateData=null;
+function batchOptionsPayload(){const o=productionOptions();return {...o,private:!!$('#batch-private')?.checked};}
+async function scanPicked(fileList){
+  const box=$('#batch-summary');box.hidden=false;box.innerHTML='<p class="muted">Lecture des fichiers…</p>';
+  batchPicked=await collectBooks(fileList);
+  const n=batchPicked.items.length,total=batchPicked.items.reduce((s,i)=>s+i.size,0);
+  $('#file-name').textContent=n?`${n} livre${n>1?'s':''} prêt${n>1?'s':''} · ${fmtSize(total)}`:'Aucun PDF trouvé · choisir d’autres fichiers';
+  await renderBatchSummary();
+}
+async function renderBatchSummary(){
+  const box=$('#batch-summary');const {items,skipped}=batchPicked;
+  if(!items.length&&!skipped.length){box.hidden=true;return;}
+  const o=productionOptions();
+  try{const r=await supabase.rpc('tourne_engine_estimate',{p_voice_mode:o.voice_mode,p_with_music:o.with_music,p_with_ambience:o.with_ambience,p_with_effects:o.with_effects});batchEstimateData=r.error?null:r.data;}catch{batchEstimateData=null;}
+  const est=batchEstimate(batchEstimateData,items.length);
+  const usd=v=>`${v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} $`;
+  const reset=est.resetAt?new Date(est.resetAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}):'la prochaine remise à zéro';
+  let credit='';
+  if(items.length&&est.fitNow!=null){
+    credit=est.waiting>0
+      ?`<p class="batch-warn">Crédit de voix ElevenLabs : environ <strong>${est.fitNow}</strong> livre${est.fitNow>1?'s':''} passent tout de suite. Les <strong>${est.waiting}</strong> autres attendent en file (statut « en pause ») la remise à zéro du ${esc(reset)}${est.monthsNeeded>1?`, sur environ ${est.monthsNeeded} mois avec le forfait actuel`:''}. Rien n’échoue.</p>`
+      :`<p class="muted">Crédit de voix ElevenLabs suffisant pour tout le lot.</p>`;
+  }
+  box.hidden=false;
+  box.innerHTML=(items.length?`<p><strong>${items.length} livre${items.length>1?'s':''}</strong> · coût estimé <strong>${usd(est.usd)}</strong> (jusqu’à ${usd(est.usdHigh)} pour des livres plus longs ; plafond ${usd(Number(batchEstimateData?.max_cost_per_book_usd||10))} par livre avec coupe-circuit). Les options cochées s’appliquent à tout le lot.</p>`:'')
+    +credit
+    +(skipped.length?`<details class="batch-skipped"><summary>${skipped.length} fichier${skipped.length>1?'s':''} ignoré${skipped.length>1?'s':''}</summary><ul>${skipped.slice(0,200).map(s=>`<li>${esc(s.name)} · ${esc(s.reason)}</li>`).join('')}</ul></details>`:'')
+    +`<ol id="batch-results" class="batch-results" hidden></ol>`;
+  $('#upload-submit').textContent=items.length>1?`Importer les ${items.length} livres et mettre en file`:'Importer et mettre en file';
+}
+async function intakeOne(file,{batchId,opts,seen}){
+  if(file.size>MAX_PDF_BYTES)return {status:'skipped',message:'trop lourd (50 Mo au plus)'};
+  const header=new TextDecoder().decode(await file.slice(0,1024).arrayBuffer());
+  if(!header.includes('%PDF-'))return {status:'skipped',message:'ce n’est pas un PDF valide'};
+  const hash=await sha256(file);
+  if(seen.has(hash))return {status:'duplicate',message:`doublon dans ce lot (${seen.get(hash)})`};
+  seen.set(hash,file.name);
+  const dup=await supabase.from('books').select('id,title,status,source_object_path,source_bytes,batch_id').eq('source_sha256',hash).maybeSingle();
+  if(dup.error)throw dup.error;
+  let bookId,runId,path;
+  if(dup.data){
+    if(dup.data.status!=='uploading')return {status:'duplicate',bookId:dup.data.id,message:`déjà dans le Studio (« ${dup.data.title} »)`};
+    // Envoi interrompu lors d'un dépôt précédent : on reprend ce même livre, sans en créer un autre.
+    bookId=dup.data.id;path=dup.data.source_object_path;
+    const run=await supabase.from('processing_runs').select('id').eq('book_id',bookId).order('run_number',{ascending:false}).limit(1).maybeSingle();
+    if(run.error||!run.data?.id)throw run.error||new Error('reprise impossible (run introuvable)');
+    runId=run.data.id;
+    const info=await supabase.storage.from('tourne-originals').info(path);
+    if(!info.data||Number(info.data.size)!==file.size)await uploadPdf(file,path,()=>{});
+  }else{
+    const safeName=file.name.normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-120);
+    bookId=crypto.randomUUID();path=`${bookId}/original/${safeName}`;
+    const title=file.name.replace(/\.pdf$/i,'').replace(/[._-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,180)||'Livre à identifier';
+    const {private:isPrivate,...production}=opts;
+    const row={id:bookId,title,language_code:'fr',metadata_verified:false,source_filename:file.name,source_object_path:path,source_sha256:hash,source_bytes:file.size,status:'uploading',created_by:currentUser.id,batch_id:batchId,...production};
+    if(isPrivate)row.bibliographic_metadata={engine_visibility:'private',engine_tag:'lot-prive'};
+    const ins=await supabase.from('books').insert(row);
+    if(ins.error){if(ins.error.code==='23505')return {status:'duplicate',message:'déjà dans le Studio'};throw ins.error;}
+    const run=await supabase.from('processing_runs').insert({book_id:bookId,run_number:1,status:'queued'}).select().single();
+    if(run.error)throw run.error;runId=run.data.id;
+    const st=await supabase.from('stage_runs').insert(STAGES.map((s,i)=>({run_id:runId,stage_key:s[0],stage_order:i+1,label:s[1],status:i===0?'queued':'pending'})));
+    if(st.error)throw st.error;
+    await uploadPdf(file,path,()=>{});
+  }
+  const q=await supabase.rpc('tourne_enqueue_book',{p_book_id:bookId,p_run_id:runId});
+  if(q.error)throw q.error;
+  clearResumableUpload(undefined,path,file);
+  await supabase.from('audit_events').insert({book_id:bookId,run_id:runId,level:'info',event_type:'upload_queued',message:batchId?'PDF reçu dans un lot et mis en file.':'PDF reçu et mis en file.',details:{filename:file.name,bytes:file.size,sha256:hash,batch_id:batchId}});
+  return {status:'queued',bookId};
+}
+async function handleUpload(ev){
   ev.preventDefault();
-  const file=$('#pdf-file').files[0];
-  const message=$('#upload-message');message.className='form-message';
-  if(!file)return;
-  if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){message.classList.add('error');message.textContent='Choisissez un fichier PDF.';return;}
-  if(file.size>50*1024*1024){message.classList.add('error');message.textContent='Le fichier dépasse la limite gratuite du pilote (50 Mo).';return;}
-  const submit=$('#upload-submit');submit.disabled=true;submit.textContent='Préparation…';
-  let bookId,runId,uploadedPath,uploadStarted=false,hash,reconciledJob=null,duplicateIntake=false,enqueueAttempted=false,enqueueReturned=false,statusSyncNotice='';
-  try {
-    const header=new TextDecoder().decode(await file.slice(0,1024).arrayBuffer());
-    if(!header.includes('%PDF-'))throw new Error('Le fichier ne semble pas être un PDF valide.');
-    progress(2,'Calcul de l’empreinte du PDF…');hash=await sha256(file);
-    const {data:duplicate,error:duplicateError}=await supabase.from('books').select('id,title,status,source_object_path,source_bytes').eq('source_sha256',hash).maybeSingle();
-    if(duplicateError)throw duplicateError;
-    let resumedIntake=false;
-    if(duplicate){
-      if(Number(duplicate.source_bytes)!==file.size)throw new Error(`Ce PDF est déjà enregistré dans « ${duplicate.title} » (${duplicate.id.slice(0,8)}), avec une taille différente.`);
-      bookId=duplicate.id;uploadedPath=duplicate.source_object_path;duplicateIntake=true;
-      const latestRun=await supabase.from('processing_runs').select('id').eq('book_id',bookId).order('run_number',{ascending:false}).limit(1).maybeSingle();
-      if(latestRun.error||!latestRun.data?.id)throw latestRun.error||new Error('Run de reprise introuvable pour cet import.');
-      runId=latestRun.data.id;
-      reconciledJob=await findExactIngestJob(bookId,runId);
-      if(reconciledJob&&reconciledJob.status!=='failed'&&reconciledJob.status!=='cancelled'){
-        resumedIntake=true;
-        statusSyncNotice=intakeStatusSyncNotice(await reconcileIntakeJob(bookId,runId,reconciledJob));
-        progress(100,jobProgressLabel(reconciledJob));
-      }else{
-        if(reconciledJob&&(reconciledJob.status==='failed'||reconciledJob.status==='cancelled'))throw new Error(`Le job existant est ${reconciledJob.status}; il est conservé et ne sera pas remplacé par un nouveau run.`);
-        if(duplicate.status!=='uploading')throw new Error(`Ce PDF a déjà un traitement (${duplicate.title}). Le job de cette exécution est ${reconciledJob?.status||'introuvable'}; aucun nouvel envoi ni nouveau run n’a été créé.`);
-        resumedIntake=true;
-        const existingObject=await supabase.storage.from('tourne-originals').info(uploadedPath);
-        if(!existingObject.data||Number(existingObject.data.size)!==file.size){
-          uploadStarted=true;
-          progress(2,'Reprise de l’import…');
-          await uploadPdf(file,uploadedPath,(pct)=>progress(pct,`Envoi sécurisé · ${fmtSize(file.size*pct/100)} sur ${fmtSize(file.size)}`));
-        }
-      }
-    } else {
-      const safeName=file.name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-120);
-      bookId=crypto.randomUUID();uploadedPath=`${bookId}/original/${safeName}`;
-      const filenameTitle=file.name.replace(/\.pdf$/i,'').replace(/[._-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,180)||'Livre à identifier';
-      const inserted=await supabase.from('books').insert({id:bookId,title:filenameTitle,language_code:'fr',metadata_verified:false,source_filename:file.name,source_object_path:uploadedPath,source_sha256:hash,source_bytes:file.size,status:'uploading',created_by:currentUser.id,...productionOptions()}).select().single();
-      if(inserted.error)throw inserted.error;
-      const createdRun=await supabase.from('processing_runs').insert({book_id:bookId,run_number:1,status:'queued'}).select().single();
-      if(createdRun.error)throw createdRun.error;runId=createdRun.data.id;
-      const stageRows=STAGES.map((s,i)=>({run_id:runId,stage_key:s[0],stage_order:i+1,label:s[1],status:i===0?'queued':'pending'}));
-      const stageInsert=await supabase.from('stage_runs').insert(stageRows);if(stageInsert.error)throw stageInsert.error;
-      uploadStarted=true;
-      progress(2,'Envoi sécurisé par morceaux…');
-      await uploadPdf(file,uploadedPath,(pct)=>progress(pct,`Envoi sécurisé · ${fmtSize(file.size*pct/100)} sur ${fmtSize(file.size)}`));
+  if(batchRunning)return;
+  const message=$('#upload-message');message.className='form-message';message.textContent='';
+  const {items}=batchPicked;
+  if(!items.length){message.classList.add('error');message.textContent='Choisissez un ou plusieurs PDF, ou un ZIP de PDF.';return;}
+  const submit=$('#upload-submit');submit.disabled=true;batchRunning=true;
+  const opts=batchOptionsPayload();const seen=new Map();let batchId=null;
+  const leaveGuard=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',leaveGuard);
+  try{
+    if(items.length>1){
+      const est=batchEstimate(batchEstimateData,items.length);
+      const sources=[...new Set(items.map(i=>i.source||'PDF'))].slice(0,3).join(', ');
+      const label=`${new Date().toLocaleDateString('fr-FR')} · ${items.length} livres · ${sources}`.slice(0,200);
+      const b=await supabase.from('book_batches').insert({label,options:opts,file_count:items.length,estimate:{usd:est.usd,usd_high:est.usdHigh,chars:est.charsNeeded,fit_now:est.fitNow}}).select('id').single();
+      if(b.error)throw b.error;batchId=b.data.id;
     }
-    if(!reconciledJob){
-      enqueueAttempted=true;
-      const queued=await supabase.rpc('tourne_enqueue_book',{p_book_id:bookId,p_run_id:runId});if(queued.error)throw queued.error;
-      enqueueReturned=true;
-      reconciledJob=await findExactIngestJob(bookId,runId)||{id:queued.data,book_id:bookId,run_id:runId,job_type:'ingest_book',status:'queued'};
-    }
-    clearResumableUpload(undefined,uploadedPath,file);
-    await supabase.from('audit_events').insert({book_id:bookId,run_id:runId,level:'info',event_type:resumedIntake?'upload_resumed_and_queued':'upload_queued',message:'PDF reçu. Le titre et les métadonnées sont à extraire automatiquement du document.',details:{filename:file.name,bytes:file.size,sha256:hash,job_id:reconciledJob.id,title_seeded_from_filename:true,resumed:resumedIntake}});
-    await refreshAll();
-    if(LIVE_INGEST_JOB_STATUSES.has(reconciledJob.status))statusSyncNotice=intakeStatusSyncNotice(await reconcileIntakeJob(bookId,runId,reconciledJob));
-    renderBooks();renderOverview();
-    const bookTitle=books.find(book=>book.id===bookId)?.title||file.name.replace(/\.pdf$/i,'');$('#upload-dialog').close();$('#upload-form').reset();notify(`${bookTitle} · ${jobProgressLabel(reconciledJob)}.${statusSyncNotice}`);showView('book',{bookId});await renderBookDetail(bookId);
-  } catch(err) {
-    const text=safeError(err?.message||'Erreur inconnue pendant l’import.');
-    let existingJob=null,reconciliationFailed=false;
-    if(bookId&&runId){
-      try{existingJob=await findExactIngestJob(bookId,runId);}catch(reconcileError){reconciliationFailed=true;console.warn('Could not reconcile the exact intake job after a client error.',safeError(reconcileError?.message));}
-    }
-    if(existingJob&&existingJob.status!=='failed'&&existingJob.status!=='cancelled'){
-      const bookTitle=books.find(book=>book.id===bookId)?.title||file.name.replace(/\.pdf$/i,'');
-      message.classList.remove('error');message.textContent=`${bookTitle} · ${jobProgressLabel(existingJob)}. Le PDF est déjà enregistré; aucun nouvel envoi ni nouveau run ne sera créé.`;
-      $('#upload-status').textContent=jobProgressLabel(existingJob);
-      await refreshAll().catch(()=>{});
-      statusSyncNotice=intakeStatusSyncNotice(await reconcileIntakeJob(bookId,runId,existingJob));
-      renderBooks();renderOverview();message.textContent+=statusSyncNotice;
-      $('#upload-dialog').close();$('#upload-form').reset();notify(`${bookTitle} · ${jobProgressLabel(existingJob)}.${statusSyncNotice}`);
-      showView('book',{bookId});await renderBookDetail(bookId).catch(()=>{});
-    }else if(existingJob&&(existingJob.status==='failed'||existingJob.status==='cancelled')){
-      message.classList.add('error');message.textContent=`${file.name} · ${jobProgressLabel(existingJob)}${existingJob.last_error?`: ${safeError(existingJob.last_error)}`:''}. Le job et le run existants sont conservés; aucun doublon n’a été créé.`;
-      $('#upload-status').textContent=jobProgressLabel(existingJob);
-      await refreshAll().catch(()=>{});
-      showView('book',{bookId});await renderBookDetail(bookId).catch(()=>{});
-    }
-    else if((enqueueAttempted||enqueueReturned||reconciliationFailed||(duplicateIntake&&!uploadStarted))&&bookId&&runId){
-      const title=books.find(book=>book.id===bookId)?.title||file.name.replace(/\.pdf$/i,'');
-      message.classList.remove('error');
-      message.textContent=`${title} · Confirmation du job temporairement indisponible. Le PDF est conservé; aucun autre run n’a été créé. Sélectionnez le même PDF pour réconcilier exactement ce job.`;
-      $('#upload-status').textContent='Confirmation en cours · même run conservé';
-      await refreshAll().catch(()=>{});
-    }
-    else if(bookId&&runId&&uploadStarted){
-      await supabase.from('books').update({status:'uploading'}).eq('id',bookId);
-      await supabase.from('audit_events').insert({book_id:bookId,run_id:runId,level:'warning',event_type:'upload_interrupted',message:'Import interrompu; il peut être repris en sélectionnant à nouveau le même PDF.',details:{bytes:file.size,sha256:(typeof hash==='string'?hash:null)}});
-      message.classList.add('error');message.textContent=`${file.name} · Envoi PDF interrompu avant confirmation du job. Sélectionnez à nouveau ce même fichier pour reprendre l’envoi sans créer un autre run.`;
-      $('#upload-status').textContent='Envoi interrompu · reprise possible avec le même PDF';
-    }
-    else if(bookId&&runId){await recordFailure(bookId,runId,text).catch(()=>{});message.classList.add('error');message.textContent=`${file.name} · ${text}`;}
-    else if(bookId){await supabase.from('books').update({status:'failed'}).eq('id',bookId).catch(()=>{});message.classList.add('error');message.textContent=`${bookTitle} · ${text}`;$('#upload-status').textContent='Import interrompu';}
-    else{message.classList.add('error');message.textContent=`${file.name} · ${text}`;$('#upload-status').textContent='Import interrompu';}
-    if(!existingJob){if($('#upload-progress').hidden)progress(0,'Import interrompu');else if(!uploadStarted&&!enqueueAttempted)$('#upload-status').textContent='Import interrompu';await refreshAll().catch(()=>{});}
-  } finally { submit.disabled=false;submit.textContent='Importer et mettre en file'; }
+    const list=$('#batch-results');if(list){list.hidden=false;list.innerHTML=items.map((it,i)=>`<li id="batch-r-${i}"><span>${esc(it.name)}</span><em>en attente d’envoi</em></li>`).join('');}
+    let done=0;const counts={queued:0,duplicate:0,skipped:0,error:0};
+    progress(1,`Envoi · 0 sur ${items.length}`);
+    const mark=(i,cls,text)=>{const li=$(`#batch-r-${i}`);if(li){li.className=cls;li.querySelector('em').textContent=text;}};
+    await runPool(items,2,async(it,i)=>{
+      mark(i,'is-running','envoi…');
+      let r;
+      try{r=await intakeOne(await it.load(),{batchId,opts,seen});}
+      catch(error){r={status:'error',message:safeError(error?.message||String(error))};}
+      counts[r.status]=(counts[r.status]||0)+1;done++;
+      mark(i,`is-${r.status}`,r.status==='queued'?'en file':r.message||r.status);
+      progress(done/items.length*100,`Envoi · ${done} sur ${items.length}`);
+      return r;
+    });
+    const parts=[`${counts.queued} en file`];
+    if(counts.duplicate)parts.push(`${counts.duplicate} doublon${counts.duplicate>1?'s':''} ignoré${counts.duplicate>1?'s':''}`);
+    if(counts.skipped)parts.push(`${counts.skipped} écarté${counts.skipped>1?'s':''}`);
+    if(counts.error)parts.push(`${counts.error} en erreur (redéposez le même lot pour les reprendre)`);
+    message.textContent=`${parts.join(' · ')}. Suivi dans la file de traitement.`;
+    if(counts.error)message.classList.add('error');
+    $('#upload-status').textContent='Lot envoyé';
+    await refreshAll().catch(()=>{});
+    if(items.length===1&&counts.queued===1){$('#upload-dialog').close();resetUploadForm();notify('PDF reçu · traitement en file.');showView('queue');}
+    else notify(`Lot envoyé : ${parts.join(' · ')}.`);
+  }catch(error){
+    message.classList.add('error');message.textContent=safeError(error?.message||'Erreur inconnue pendant l’import.');
+  }finally{
+    window.removeEventListener('beforeunload',leaveGuard);batchRunning=false;submit.disabled=false;
+  }
+}
+function resetUploadForm(){$('#upload-form').reset();batchPicked={items:[],skipped:[]};$('#batch-summary').hidden=true;$('#batch-summary').innerHTML='';$('#file-name').textContent='Choisir des PDF ou un ZIP, ou les déposer ici';$('#upload-submit').textContent='Importer et mettre en file';$('#upload-progress').hidden=true;}
+
+// ---------------------------------------------------------------- File de traitement (état réel du moteur)
+const QUEUE_LABELS={uploading:'Envoi en cours',waiting:'En attente',running:'En cours',paused:'En pause · crédit',published:'Publié',failed:'Échoué'};
+const QUEUE_PILLS={uploading:'queued-pill',waiting:'queued-pill',running:'running-pill',paused:'review-pill',published:'done-pill',failed:'error-pill'};
+const STEP_LABELS={ingest:'Pages',read:'Lecture du texte',narrate:'Voix',check_audio:'Contrôle audio',sound:'Fond sonore',release:'Préparation',publish:'Publication',smoke:'Vérification finale',done:'Terminé'};
+let engineQueue=null,queueTimer=null,queueFilter='all';
+function queueReason(b){
+  if(b.state==='paused'){
+    if((b.last_error||'').includes('budget_day'))return 'plafond de dépense du jour atteint · reprend seul';
+    const when=b.next_run_at?new Date(b.next_run_at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+    return `crédit de voix épuisé · reprend seul${when?` vers le ${when}`:''}`;
+  }
+  if(b.state==='failed')return FAIL_TEXT(b.last_error);
+  if(b.state==='running'||b.state==='waiting')return b.step?STEP_LABELS[b.step]||b.step:'';
+  if(b.state==='published')return b.private?'privé (essai)':'en ligne';
+  return '';
+}
+function FAIL_TEXT(code=''){
+  if(code==='no_narratable_text')return 'aucun texte à lire dans ce PDF';
+  if(code.startsWith('pdf_unreadable')||code==='pdf_has_no_pages')return 'PDF illisible';
+  if(code==='elevenlabs_plan_too_small')return 'livre plus long que le forfait de voix mensuel';
+  if(code.startsWith('budget_'))return 'plafond de 10 $ par livre atteint (coupe-circuit)';
+  if(code==='too_many_doubtful_pages')return 'trop de pages illisibles';
+  return code?`échec (${code.slice(0,60)})`:'échec';
+}
+async function refreshQueue(){
+  try{const r=await supabase.rpc('tourne_engine_queue',{p_limit:600});if(!r.error)engineQueue=r.data;}catch{}
+  renderQueue();
+}
+function renderQueue(){
+  const rows=$('#queue-rows'),empty=$('#queue-empty');if(!rows)return;
+  if(!engineQueue){ // RPC indisponible : ancien affichage
+    empty.hidden=jobs.length>0;
+    rows.innerHTML=jobs.map(j=>`<tr><td><strong>${esc(j.books?.title||'Livre')}</strong></td><td>${fmtDate(j.created_at)}</td><td>—</td><td>${pill(j.status)}</td><td></td></tr>`).join('');return;
+  }
+  const all=engineQueue.books||[],batches=new Map((engineQueue.batches||[]).map(b=>[b.id,b]));
+  const counts=Object.fromEntries(Object.keys(QUEUE_LABELS).map(k=>[k,0]));all.forEach(b=>counts[b.state]=(counts[b.state]||0)+1);
+  const s=engineQueue.settings||{};
+  const head=$('#queue-summary');
+  if(head){
+    const order=['waiting','running','paused','published','failed','uploading'];
+    head.innerHTML=`<div class="queue-chips">${['all',...order].map(k=>`<button type="button" class="queue-chip${queueFilter===k?' active':''}" data-queue-filter="${k}">${k==='all'?'Tous':QUEUE_LABELS[k]} <b>${k==='all'?all.length:counts[k]||0}</b></button>`).join('')}</div>`
+      +(s.breaker_tripped_at?`<p class="batch-warn">Moteur arrêté par le coupe-circuit (${esc(s.breaker_reason||'')}). Les livres restent en file.</p>`:'')
+      +(counts.paused?`<p class="batch-warn">${counts.paused} livre${counts.paused>1?'s':''} en pause : crédit de voix ElevenLabs épuisé${s.el_reset_at?`, remise à zéro le ${new Date(s.el_reset_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}`:''}. ${counts.paused>1?'Ils reprennent':'Il reprend'} seul${counts.paused>1?'s':''}.</p>`:'')
+      +(s.el_chars_remaining!=null?`<p class="muted">Crédit de voix restant : ${Number(s.el_chars_remaining).toLocaleString('fr-FR')} caractères sur ${Number(s.el_chars_limit||0).toLocaleString('fr-FR')} (relevé ${fmtDate(s.el_checked_at)}). ${s.parallel||3} livres traités en même temps.</p>`:'');
+  }
+  const rank={running:0,paused:1,waiting:2,uploading:3,failed:4,published:5};
+  let list=all.filter(b=>queueFilter==='all'||b.state===queueFilter);
+  list=[...list].sort((a,b)=>(rank[a.state]-rank[b.state])||(['waiting','running','paused'].includes(a.state)?new Date(a.created_at)-new Date(b.created_at):new Date(b.created_at)-new Date(a.created_at)));
+  empty.hidden=list.length>0;
+  rows.innerHTML=list.slice(0,400).map(b=>`<tr class="table-row" data-book="${b.id}"><td><strong>${esc(b.title||b.source_filename||'Livre')}</strong>${b.private?' <span class="queue-label">privé</span>':''}</td><td>${fmtDate(b.created_at)}</td><td>${esc(batches.get(b.batch_id)?.label||'—')}</td><td><span class="status-pill ${QUEUE_PILLS[b.state]||''}"><i></i>${esc(QUEUE_LABELS[b.state]||b.state)}</span></td><td>${esc(queueReason(b))}${Number(b.cost_usd)>0?` · ${Number(b.cost_usd).toFixed(2)} $`:''}</td></tr>`).join('');
 }
 
 function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
@@ -920,11 +984,16 @@ $('#sign-out').addEventListener('click',()=>supabase.auth.signOut());
 document.addEventListener('click',ev=>{const link=ev.target.closest('[data-view]');if(!link||ev.defaultPrevented||ev.button!==0||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;ev.preventDefault();showView(link.dataset.view);});
 $$('[data-action="new-book"]').forEach(el=>el.addEventListener('click',openUpload));
 $('#close-upload').addEventListener('click',()=>$('#upload-dialog').close());$('#cancel-upload').addEventListener('click',()=>$('#upload-dialog').close());
+$('#upload-dialog').addEventListener('cancel',ev=>{if(batchRunning){ev.preventDefault();notify('Envoi du lot en cours : gardez cette fenêtre ouverte.');}});
 const pdfPicker=$('#pdf-file'),pdfDrop=$('.upload-drop');
-pdfPicker.addEventListener('change',ev=>{const file=ev.target.files[0];if(file){$('#file-name').textContent=file.name;const title=$('#book-title');if(title&&!title.value)title.value=file.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ');}});
+pdfPicker.addEventListener('change',ev=>{if(batchRunning)return;const files=ev.target.files;if(files&&files.length)scanPicked(files).catch(error=>{$('#upload-message').className='form-message error';$('#upload-message').textContent=safeError(error.message);});});
 pdfDrop.addEventListener('dragover',ev=>{ev.preventDefault();pdfDrop.classList.add('drag-over');});
 pdfDrop.addEventListener('dragleave',ev=>{if(!pdfDrop.contains(ev.relatedTarget))pdfDrop.classList.remove('drag-over');});
-pdfDrop.addEventListener('drop',ev=>{ev.preventDefault();pdfDrop.classList.remove('drag-over');const file=ev.dataTransfer?.files?.[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.pdf')){$('#upload-message').textContent='Choisis un fichier PDF.';$('#upload-message').className='form-message error';return;}const transfer=new DataTransfer();transfer.items.add(file);pdfPicker.files=transfer.files;pdfPicker.dispatchEvent(new Event('change',{bubbles:true}));});
+pdfDrop.addEventListener('drop',ev=>{ev.preventDefault();pdfDrop.classList.remove('drag-over');if(batchRunning)return;const files=ev.dataTransfer?.files;if(!files||!files.length)return;scanPicked(files).catch(error=>{$('#upload-message').className='form-message error';$('#upload-message').textContent=safeError(error.message);});});
+$$('#upload-form input[name="voice_mode"],#upload-form input[type="checkbox"]').forEach(el=>el.addEventListener('change',()=>{if(batchPicked.items.length&&!batchRunning)renderBatchSummary();}));
+document.addEventListener('click',ev=>{const chip=ev.target.closest('[data-queue-filter]');if(chip){queueFilter=chip.dataset.queueFilter;renderQueue();}});
+// File visible : actualisée toutes les 20 s tant qu'elle est affichée.
+setInterval(()=>{if(currentUser&&!$('#view-queue').hidden&&!document.hidden)refreshQueue();},20000);
 $('#upload-form').addEventListener('submit',handleUpload);
 $('#book-back').addEventListener('click',()=>showView('books'));
 $('#refresh-logs').addEventListener('click',refreshAll);
