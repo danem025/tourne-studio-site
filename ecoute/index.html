@@ -81,12 +81,14 @@ ol.tracks li.on button{color:var(--accent);font-weight:650}
 // Lit le flux public de l'app (catalog-additions.json). La musique continue est optionnelle,
 // par livre : item.music = {url, volume} dans le flux, ou ?music=<url> pour un essai.
 const FEED='https://zaytrxlbskhmeijtmbkl.supabase.co/storage/v1/object/public/tourne-reader-public/catalog-additions.json';
-const GAP_MS=700;            // court silence entre deux pages
 const FRONT=new Set(['front_cover','back_cover','title_page','copyright','credits','imprint','front_matter','back_matter','dedication','colophon','endpaper','contents']);
 const $=s=>document.querySelector(s), voice=$('#voice'), bed=$('#bed');
 const params=new URLSearchParams(location.search);
 let catalog=[], item=null, tracks=[], idx=0, playing=false, gapTimer=null, offsets=[], totalSec=0, musicBase=0.18, started=false;
-const LOUD=0.22, LEAD_MS=4500;   // règle de Dany : forte avant la voix et après la fin, basse pendant l'histoire
+// Gabarit de mixage unique (engine/mix_template.json, copie publique) : mêmes réglages que le moteur.
+const STORE='https://zaytrxlbskhmeijtmbkl.supabase.co/storage/v1/object/public/tourne-reader-public/';
+let MIX={intro_db:-8,under_voice_db:-22,outro_db:-8,lead_seconds:5,tail_seconds:7,duck_seconds:1.5,rise_seconds:2.5,fade_in_seconds:2,fade_out_seconds:4,gap_between_pages_seconds:0.7,default_path:'ecoute/musique/lib/mystere.mp3'};
+const db=x=>Math.pow(10,x/20);
 
 const fmt=s=>!isFinite(s)?'0:00':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -122,8 +124,8 @@ function openBook(id){
   $('#authors').textContent=[a.text&&`Écrit par ${a.text}`,a.illustrations&&`illustré par ${a.illustrations}`].filter(Boolean).join(', ');
   $('#total').textContent=fmt(totalSec);
   $('#tracks').innerHTML=tracks.map((t,i)=>`<li><button onclick="jump(${i})"><span class="n">${i+1}</span><span class="t">${esc(t.label)}</span><span class="d">${fmt(t.dur)}</span></button></li>`).join('');
-  const music=params.get('music')||item.music?.url||'';
-  musicBase=Number(item.music?.volume)||0.035;
+  // Musique par défaut du gabarit (Mystère doux) ; un livre peut en avoir une autre (music.url) ou aucune (music: false).
+  const music=params.get('music')||(item.music===false?'':(item.music?.url||STORE+MIX.default_path));
   bed.src=music||''; $('#musicCtl').classList.toggle('hidden',!music);
   const u=new URL(location.href); u.searchParams.set('book',id); history.replaceState({},'',u);
   $('#library').classList.add('hidden'); $('#player').classList.remove('hidden'); window.scrollTo(0,0);
@@ -146,14 +148,14 @@ function fadeBed(to,ms=1200){
   const tick=now=>{const k=Math.min(1,(now-t0)/ms);bed.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k<1)requestAnimationFrame(tick);else if(to===0)bed.pause()};
   requestAnimationFrame(tick);
 }
-const bedLevel=()=>musicBase*vol();
+const bedLevel=()=>db(MIX.under_voice_db)*vol();
 
 function play(){
   if(!tracks.length) return; playing=true; setIcon();
   if(bed.src&&!started&&idx===0&&!voice.currentTime){
     // Ouverture : la musique seule, forte, puis elle descend sous la voix.
-    started=true; bed.currentTime=0; bed.volume=0; bed.play().catch(()=>{}); fadeBed(LOUD*vol(),1500);
-    gapTimer=setTimeout(()=>{fadeBed(bedLevel(),1500);voice.play().catch(()=>{playing=false;setIcon()})},LEAD_MS);
+    started=true; bed.currentTime=0; bed.volume=0; bed.play().catch(()=>{}); fadeBed(db(MIX.intro_db)*vol(),MIX.fade_in_seconds*1000);
+    gapTimer=setTimeout(()=>{fadeBed(bedLevel(),MIX.duck_seconds*1000);voice.play().catch(()=>{playing=false;setIcon()})},MIX.lead_seconds*1000);
     return;
   }
   started=true;
@@ -168,10 +170,11 @@ function jump(i){load(i,true)}
 function setIcon(){$('#playIcon').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.5v15l12-7.5z');$('#playBtn').setAttribute('aria-label',playing?'Pause':'Lecture')}
 
 voice.addEventListener('ended',()=>{
-  if(idx<tracks.length-1){gapTimer=setTimeout(()=>load(idx+1,true),GAP_MS)}
+  if(idx<tracks.length-1){gapTimer=setTimeout(()=>load(idx+1,true),MIX.gap_between_pages_seconds*1000)}
   else{playing=false;setIcon();$('#now').textContent='Fin de l’histoire';started=false;
     // Fin : la musique remonte, puis s'éteint doucement.
-    fadeBed(LOUD*vol(),1500);setTimeout(()=>fadeBed(0,3500),6500)}
+    fadeBed(db(MIX.outro_db)*vol(),MIX.rise_seconds*1000);
+    setTimeout(()=>fadeBed(0,MIX.fade_out_seconds*1000),(MIX.tail_seconds-MIX.fade_out_seconds)*1000)}
 });
 voice.addEventListener('loadedmetadata',()=>{
   const t=tracks[idx]; if(!t||!isFinite(voice.duration)||Math.abs(t.dur-voice.duration)<0.5) return;
@@ -200,7 +203,8 @@ function setupMediaSession(){
   ms.setActionHandler('previoustrack',()=>step(-1)); ms.setActionHandler('nexttrack',()=>step(1));
 }
 
-fetch(FEED+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(feed=>{
+fetch(STORE+'ecoute/mix-template.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(t=>{if(t?.music)MIX={...MIX,...t.music}}).catch(()=>{})
+.then(()=>fetch(FEED+'?v='+Date.now(),{cache:'no-store'})).then(r=>r.json()).then(feed=>{
   catalog=(feed.catalog||[]).filter(it=>it?.book?.id&&Array.isArray(it.reader_pages));
   renderLibrary();
   const id=params.get('book'); if(id&&catalog.some(x=>x.book.id===id)) openBook(id);
