@@ -103,7 +103,7 @@ function buildTracks(it){
   for(const p of story){
     const n=p.narration; if(!n?.audio_file) continue;
     const text=(n.text||'').replace(/\s+/g,' ').trim();
-    out.push({label:text?text.slice(0,70)+(text.length>70?'…':''):`Page ${p.physical_page_number}`,page:p.physical_page_number,src:n.audio_file,dur:n.duration_seconds||0,image:p.image||n.page_image});
+    out.push({label:text?text.slice(0,70)+(text.length>70?'…':''):`Page ${p.physical_page_number}`,page:p.physical_page_number,src:n.audio_file,alt:n.listen_audio_file||'',dur:n.duration_seconds||0,image:p.image||n.page_image});
   }
   return out;
 }
@@ -135,7 +135,8 @@ function openBook(id){
 function load(i,autoplay){
   clearTimeout(gapTimer);
   idx=Math.max(0,Math.min(tracks.length-1,i)); const t=tracks[idx]; if(!t) return;
-  voice.src=t.src; $('#art').src=t.image||item.book.cover_url;
+  // Avec musique, la page sans ambiance (effets gardés) : la musique remplace l'ambiance.
+  voice.src=(bed.getAttribute('src')&&t.alt)?t.alt:t.src; $('#art').src=t.image||item.book.cover_url;
   $('#now').textContent=tracks.length?`Piste ${idx+1} sur ${tracks.length}`:'Aucun son pour ce livre';
   document.querySelectorAll('#tracks li').forEach((li,k)=>li.classList.toggle('on',k===idx));
   if(tracks[idx+1]){const pre=new Audio();pre.preload='auto';pre.src=tracks[idx+1].src}
