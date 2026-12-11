@@ -2,13 +2,15 @@
 function productionOptions(){
   const voice_mode=document.querySelector('input[name="voice_mode"]:checked')?.value==='multi'?'multi':'single';
   const with_music=!!document.querySelector('input[name="with_music"]')?.checked;
+  const with_ambience=!!document.querySelector('input[name="with_ambience"]')?.checked;
   const with_effects=!!document.querySelector('input[name="with_effects"]')?.checked;
-  return {voice_mode,with_music,with_effects,production_offer:voice_mode==='multi'?'pro':(with_effects?'basic_plus':'basic')};
+  return {voice_mode,with_music,with_ambience,with_effects,production_offer:voice_mode==='multi'?'pro':((with_effects||with_ambience)?'basic_plus':'basic')};
 }
 function optionsLabel(book){
   const multi=(book.voice_mode||(book.production_offer==='pro'?'multi':'single'))==='multi';
   const effects=book.with_effects??(book.production_offer==='basic_plus');
-  return [multi?'Plusieurs voix':'Une voix',book.with_music?'musique':'',effects?'effets sonores':''].filter(Boolean).join(' · ');
+  const ambience=book.with_ambience??(book.production_offer==='basic_plus');
+  return [multi?'Plusieurs voix':'Une voix',book.with_music?'musique':'',ambience?'ambiance':'',effects?'effets sonores':''].filter(Boolean).join(' · ');
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { clearResumableUpload, uploadResumablePdf } from './resumable-upload.mjs?v=20261116-1';
