@@ -40,3 +40,19 @@
 .cs-grille{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:900px){.cs-grille{grid-template-columns:1fr 1fr;align-items:start}.cs-contenu{max-width:1100px}}
 .cs-replie>summary{cursor:pointer;font-weight:700;font-size:1.05rem;min-height:32px;display:flex;align-items:center}.cs-replie[open]>summary{margin-bottom:12px}
 .cs-etat-inconnu{border-left-color:var(--cs-muet)}
+/* Onglets de la page Coûts (couts-onglets.js) */
+.cs-onglets{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--cs-bord);padding-bottom:6px}
+.cs-onglet{min-height:44px;padding:0 16px;border:1px solid var(--cs-bord);border-radius:10px;background:var(--cs-carte);color:var(--cs-texte);font:inherit;cursor:pointer}
+.cs-onglet[aria-selected=true]{background:var(--cs-accent);border-color:var(--cs-accent);color:#fff;font-weight:700}
+.cs-onglet-corps{padding:0}
+.cs-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;margin-top:10px}
+.cs-form label{display:grid;gap:4px;font-size:.85rem;color:var(--cs-muet)}
+.cs-form input,.cs-form select{width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1px solid var(--cs-bord);border-radius:8px;background:var(--cs-carte);color:var(--cs-texte);font:inherit}
+.cs-form .cs-case{display:flex;align-items:center;gap:8px;color:var(--cs-texte)}.cs-form .cs-case input{min-height:auto}
+.cs-principal{background:var(--cs-accent);color:#fff;border-color:var(--cs-accent);border-radius:10px;font-weight:700;cursor:pointer}
+.cs-msg{font-size:.85rem;color:var(--cs-muet)}
+.cs-lien-bouton{background:none;border:0;color:var(--cs-danger);font:inherit;cursor:pointer;text-decoration:underline;padding:4px}
+.cs-abo-tete{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.cs-abo-tete h2{margin:0}
+.cs-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0}.cs-dl dt{color:var(--cs-muet)}.cs-dl dd{margin:0}
+.cs-carte details>summary{cursor:pointer;color:var(--cs-accent);font-weight:600;margin-top:8px}
+.cs-table tfoot td{border-top:2px solid var(--cs-bord)}

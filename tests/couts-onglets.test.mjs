@@ -1,0 +1,46 @@
+// node tests/couts-onglets.test.mjs : calculs de la page Coûts (sans navigateur).
+import assert from 'node:assert/strict';
+const { calculer } = await import('../couts-onglets.js');
+
+const d = {
+  month_start: '2026-12-01',
+  subscriptions: [
+    { provider: 'github', label: 'GitHub', plan: 'Gratuit', monthly_usd: 0, included_units: 2000, overage_usd_per_unit: 0.006, active: true },
+    { provider: 'elevenlabs', label: 'ElevenLabs', plan: 'Starter', monthly_usd: null, included_units: 95823, active: true },
+    { provider: 'supabase', label: 'Supabase', plan: 'Gratuit', monthly_usd: 0, included_units: 1024, active: true },
+    { provider: 'old', label: 'Ancien', monthly_usd: 99, active: false },
+  ],
+  payments: [
+    { id: 1, paid_on: '2026-12-12', provider: 'github', kind: 'depassement', amount_usd: 20 },
+    { id: 2, paid_on: '2026-11-17', provider: 'elevenlabs', kind: 'abonnement', amount_usd: 5 },
+    { id: 3, paid_on: '2026-12-01', provider: 'openai', kind: 'recharge', amount_usd: 10 },
+  ],
+  engine_usage: [{ provider: 'openai', month_usd: 1.5, all_usd: 2 }, { provider: 'elevenlabs', month_usd: 0.5, all_usd: 0.5 }],
+  usage: { github: { period_start: '2026-12-01', minutes: 3000, complete: true }, elevenlabs: { used: 77000, limit: 95823, reset_at: '2026-12-17T09:58:38Z' } },
+  elevenlabs_engine: { remaining: 1, limit: 2 },
+  supabase: { db_bytes: 70e6, storage_bytes: 788e6, storage_files: 10 },
+  books: [{ id: 'a', state: 'succeeded', total_usd: 0.3 }, { id: 'b', state: 'succeeded', total_usd: 0.5 }, { id: 'c', state: 'failed', total_usd: 0.1 }, { id: 'd', state: 'queued', total_usd: 0 }],
+};
+const c = calculer(d, '2026-12-12');
+assert.equal(c.totalVerse, 35);
+assert.equal(c.totalVerseMois, 30, 'seuls les paiements de décembre comptent pour le mois');
+assert.equal(c.verse.github, 20);
+assert.equal(c.fixe, 0, 'abonnement inactif ignoré, prix inconnu non compté comme 0 caché');
+assert.deepEqual(c.prixInconnus, ['ElevenLabs']);
+assert.equal(c.gh.minutes, 3000);
+assert.ok(Math.abs(c.gh.depassement - 6) < 1e-9, '1000 minutes au-delà × 0,006 $');
+assert.equal(c.gh.projection, Math.round(3000 / 12 * 31));
+assert.equal(c.usageMois, 2);
+assert.ok(Math.abs(c.estimeMois - 8) < 1e-9);
+assert.equal(c.elevenlabs.utilise, 77000, 'le relevé horaire prime sur le reste connu du moteur');
+assert.equal(c.livres.length, 3, 'un livre sans coût et non publié est masqué');
+assert.ok(Math.abs(c.moyennePublie - 0.4) < 1e-9);
+
+// Relevé GitHub du mois précédent : pas de minutes affichées pour ce mois.
+const c2 = calculer({ ...d, usage: { github: { period_start: '2026-11-01', minutes: 5000 } } }, '2026-12-12');
+assert.equal(c2.gh.minutes, null);
+assert.equal(c2.elevenlabs.utilise, 1, 'repli sur le reste connu du moteur');
+// Données vides : rien ne casse.
+const c3 = calculer({}, '2026-12-12');
+assert.equal(c3.totalVerse, 0); assert.equal(c3.moyennePublie, null); assert.equal(c3.elevenlabs, null);
+console.log('couts-onglets OK');
