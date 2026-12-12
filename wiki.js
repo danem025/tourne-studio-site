@@ -79,7 +79,7 @@ export function morceaux(texte) {
 const enLigne = (texte) => morceaux(texte).map((m) => m.t === 'code' ? el('code', {}, m.v) : m.t === 'gras' ? el('strong', {}, m.v)
   : m.t === 'lien' ? el('a', { href: m.v, target: '_blank', rel: 'noopener' }, m.v) : document.createTextNode(m.v));
 
-function rendre(b) {
+export function rendre(b) {
   if (b.type === 'h') return el(`h${Math.min(4, b.niveau + 1)}`, { id: ancre(b.texte) }, enLigne(b.texte));
   if (b.type === 'p') return el('p', {}, enLigne(b.texte));
   if (b.type === 'code') return el('pre', { class: 'wiki-schema' }, el('code', {}, b.texte));
@@ -92,11 +92,12 @@ function rendre(b) {
 
 const quand = (s) => (s ? new Date(s).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-function valeursDuCode(f, manque) {
+function valeursDuCode(f, manque, problemes) {
   const t = (entetes, lignes) => rendre({ type: 'table', entetes, lignes });
   return el('section', { class: 'wiki-carte', id: 'wiki-lu-dans-le-code' },
     el('h2', {}, 'Lu dans le code'),
     el('p', { class: 'wiki-muet' }, 'Recalculé à chaque fusion sur main, directement depuis le code du moteur. Si une valeur ici contredit le texte au-dessus, c’est cette valeur qui fait foi.'),
+    problemes?.length ? el('p', { class: 'wiki-alerte' }, 'Services à déclarer : ', problemes.join(' · ')) : null,
     manque?.length ? el('p', { class: 'wiki-alerte' }, 'Le texte n’est pas à jour : il ne cite pas encore ', manque.map((m, i) => [i ? ', ' : '', el('code', {}, m.replace(/`/g, ''))]), '.') : null,
     el('h3', {}, 'Modèles utilisés'),
     t(['Rôle', 'Fournisseur', 'Modèle'], (f.models || []).map((m) => [m.role, m.provider, '`' + (m.value || 'aucun') + '`'])),
@@ -104,6 +105,8 @@ function valeursDuCode(f, manque) {
     el('ol', { class: 'wiki-etapes' }, (f.steps || []).map((s) => el('li', {}, el('code', {}, s)))),
     el('h3', {}, 'Réglages'),
     t(['Réglage', 'Valeur'], [...(f.settings || []).map((s) => [s.label, '`' + s.value + '`']), ['Offres disponibles', (f.offers || []).map((o) => '`' + o + '`').join(' ')]]),
+    (f.services || []).length ? [el('h3', {}, 'Services déclarés (registre)'),
+      t(['Service', 'Domaine', 'Rôle', 'Page Coûts'], f.services.map((s) => [s.nom, s.domaine, s.role || '—', s.couts ? '`' + s.couts + '`' : 'Gratuit : ' + (s.gratuit || '—')]))] : null,
     el('h3', {}, 'Workflows GitHub Actions'),
     t(['Fichier', 'Nom', 'Déclenché par'], (f.workflows || []).map((w) => ['`' + w.file + '`', w.name, (w.triggers || []).join(', ') || '—'])));
 }
@@ -127,5 +130,5 @@ export async function montrerWiki(racine, { supabase }) {
     el('ul', {}, [...titres.map((h) => el('li', {}, el('a', { href: '#' + ancre(h.texte) }, h.texte))), el('li', {}, el('a', { href: '#wiki-lu-dans-le-code' }, 'Lu dans le code'))]));
   sommaire.addEventListener('click', (ev) => { const a = ev.target.closest('a'); if (!a) return; ev.preventDefault(); racine.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); });
   racine.replaceChildren(entete, el('div', { class: 'wiki-grille' }, sommaire,
-    el('div', { class: 'wiki-colonne' }, el('article', { class: 'wiki-carte wiki-texte' }, corps), valeursDuCode(doc.facts || {}, doc.doc_missing))));
+    el('div', { class: 'wiki-colonne' }, el('article', { class: 'wiki-carte wiki-texte' }, corps), valeursDuCode(doc.facts || {}, doc.doc_missing, doc.backoffice_problems))));
 }
