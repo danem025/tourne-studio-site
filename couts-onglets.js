@@ -109,11 +109,17 @@ function ongletResume(d, c) {
       muet(`Remise à zéro : ${jour(e.reset)}. Relevé ${quand(e.releve)}. Environ 2 500 caractères par livre.`)]
       : muet('Pas encore de relevé.'),
     muet(`Coût voix compté par le moteur ce mois : ${usd(c.usage.elevenlabs?.month_usd, 3)} (part du forfait, pas une facture en plus).`)));
-  // OpenAI
-  lignes.push(carte('OpenAI (lecture des pages)',
-    el('p', {}, `Ce mois : ${usd(c.usage.openai?.month_usd, 3)} (${nb(c.usage.openai?.month_calls || 0)} appels). Depuis le début : ${usd(c.usage.openai?.all_usd, 3)}.`),
-    muet(`Versé à OpenAI au total : ${usd(c.verse.openai || 0)}. Crédit prépayé : noter chaque recharge dans « Argent versé ».`),
-    el('a', { href: 'https://platform.openai.com/settings/organization/billing/overview', target: '_blank', rel: 'noopener noreferrer' }, 'Solde OpenAI')));
+  // API prépayées (OpenAI, Anthropic…) : conso mesurée par le moteur + argent versé.
+  const API = { openai: ['OpenAI (lecture des pages)', 'https://platform.openai.com/settings/organization/billing/overview'],
+    anthropic: ['Anthropic (Claude)', 'https://console.anthropic.com/settings/billing'] };
+  for (const [p, [titre, lien]] of Object.entries(API)) {
+    if (!c.sub[p] && !c.usage[p]) continue;
+    const u = c.usage[p];
+    lignes.push(carte(titre,
+      el('p', {}, u ? `Ce mois : ${usd(u.month_usd, 3)} (${nb(u.month_calls || 0)} appels). Depuis le début : ${usd(u.all_usd, 3)}.` : 'Pas encore utilisé par le moteur.'),
+      muet(`Versé au total : ${usd(c.verse[p] || 0)}` + '. Crédit prépayé : noter chaque recharge dans « Argent versé ».'),
+      el('a', { href: lien, target: '_blank', rel: 'noopener noreferrer' }, 'Solde chez le fournisseur')));
+  }
   // Supabase
   const s = c.supabase; const lim = Number(c.sub.supabase?.included_units) || 1024;
   lignes.push(carte('Supabase (base et fichiers)',
@@ -134,7 +140,7 @@ function ongletAbonnements(d, c, ctx) {
     const conso = s.provider === 'github' ? (c.gh.minutes == null ? '—' : `${nb(c.gh.minutes)} / ${nb(s.included_units)} min`)
       : s.provider === 'elevenlabs' ? (c.elevenlabs ? `${nb(c.elevenlabs.utilise)} / ${nb(c.elevenlabs.limite)} car.` : '—')
       : s.provider === 'supabase' ? (c.supabase.storage_bytes != null ? `${mo(c.supabase.storage_bytes)} / ${nb(s.included_units)} Mo` : '—')
-      : s.provider === 'openai' ? `${usd(c.usage.openai?.month_usd, 3)} ce mois` : '—';
+      : c.usage[s.provider] ? `${usd(c.usage[s.provider].month_usd, 3)} ce mois` : '—';
     const f = el('form', { class: 'cs-form', 'aria-label': `Modifier ${s.label}` });
     const champ = (nom, lib, val, type = 'text', extra = {}) => el('label', {}, lib, el('input', { name: nom, type, value: val ?? '', ...extra }));
     f.append(champ('plan', 'Offre', s.plan), champ('monthly_usd', 'Prix par mois ($)', s.monthly_usd, 'number', { step: '0.01', min: '0', placeholder: 'à renseigner' }),
