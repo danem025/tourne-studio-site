@@ -45,7 +45,7 @@ const date = (s) => (s ? new Date(s + (s.length === 10 ? 'T12:00:00' : '')).toLo
 
 function pastille(etat) { return el('span', { class: `projet-etat ${COULEUR[etat] || ''}` }, etat || '—'); }
 
-function listePR(prs, total) {
+export function listePR(prs, total) {
   if (!prs?.length) return el('p', { class: 'wiki-muet' }, 'Aucune PR fusionnée rattachée pour le moment.');
   return el('div', {},
     el('ul', { class: 'projet-prs' }, prs.map((p) => el('li', {},
@@ -53,7 +53,7 @@ function listePR(prs, total) {
     total > prs.length ? el('p', { class: 'wiki-muet' }, `… et ${total - prs.length} plus anciennes.`) : null);
 }
 
-function fiche(p) {
+export function fiche(p) {
   const corps = sections(p.markdown).map((s) => el('section', { class: 'projet-section' }, el('h3', {}, s.titre), s.blocs.map(rendre)));
   return el('details', { class: 'projet-carte', id: `projet-${p.id}` },
     el('summary', {},

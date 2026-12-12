@@ -1,7 +1,13 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (page Projets).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
-La page Projets (menu « Projets ») non plus : les fiches vivent dans `docs/projects/*.md` du dépôt du moteur, avec les PR fusionnées de chaque chantier, et arrivent avec le Wiki (RPC `tourne_wiki_get`, champ `projects`).
+La page Services (menu « Services », ex-« Projets ») non plus : les fiches vivent dans `docs/projects/*.md` du dépôt du moteur, avec les PR fusionnées de chaque chantier, et arrivent avec le Wiki (RPC `tourne_wiki_get`, champ `projects`).
+
+Deux services sur un même livre : **Livre audio** et **Livre animé** (vidéo). Le choix Tout / Audio / Vidéo en haut de chaque
+page (`service.js`, retenu dans le navigateur, `?service=` dans l'adresse) filtre Vue d'ensemble, Livres, Journal, Coûts et
+Services. Les productions de chaque livre viennent du RPC `tourne_productions` ; la fiche livre a un onglet par production
+(`tourne_production_detail`) ; le Journal lit `tourne_journal`. Si la base n'a pas encore ces RPC, les pages se replient sur
+l'affichage précédent.
