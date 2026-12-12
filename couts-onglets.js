@@ -3,11 +3,12 @@
 // Aucune clé de fournisseur ici : les relevés (minutes GitHub, crédit ElevenLabs) sont faits chaque heure par le moteur.
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { montrerCouts } from './couts-suivi.js?v=20261212-1';
+import { repartirCommun } from './service.js?v=20261212-1';
 
 const ONGLETS = [['resume', 'Résumé'], ['abonnements', 'Abonnements'], ['verse', 'Argent versé'], ['livres', 'Coûts par livre'], ['suivi', 'Suivi détaillé']];
 const TYPES = { abonnement: 'Abonnement', recharge: 'Recharge de crédit', depassement: 'Dépassement', autre: 'Autre' };
 const OFFRES = { basic: 'Basic', basic_plus: 'Basic+', pro: 'Pro' };
-const ETATS = { succeeded: 'Publié', published: 'Publié', failed: 'Échec', running: 'En cours', queued: 'En file', waiting: 'En attente' };
+const ETATS = { succeeded: 'Publié', published: 'Publié', failed: 'Échec', running: 'En cours', queued: 'En file', waiting: 'En attente', prototype: 'Essai', paused: 'En pause', cancelled: 'Annulé' };
 const MEMO = 'tourne-couts-onglet';
 
 const usd = (n, max = 2) => (n == null || n === '' ? '—' : Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: max }));
@@ -43,7 +44,7 @@ function jauge(utilise, limite, texte) {
 const tuile = (titre, valeur, ...notes) => el('div', { class: 'cs-tuile' }, el('span', { class: 'cs-tuile-titre' }, titre), el('strong', { class: 'cs-tuile-valeur' }, valeur), ...notes.filter(Boolean).map((n) => el('small', { class: 'cs-muet' }, n)));
 
 // ------------------------------------------------------------------ calculs (purs, testés)
-export const SERVICES = [['tout', 'Tout'], ['audio', 'Livre audio'], ['video', 'Vidéo'], ['commun', 'Commun']];
+export const SERVICES = [['tout', 'Tout'], ['audio', 'Livre audio'], ['video', 'Livre animé'], ['commun', 'Commun']];
 const serviceDe = (d, provider) => ((d.subscriptions || []).find((s) => s.provider === provider) || {}).service || 'audio';
 // Garde seulement les fournisseurs du service choisi (abonnements, paiements, conso) ; les livres gardent leur part.
 export function filtrer(d, service) {
@@ -51,11 +52,56 @@ export function filtrer(d, service) {
   const garde = (p) => serviceDe(d, p) === service;
   const livre = (b) => {
     const video = Number(b.video_usd || 0); const total = Number(b.total_usd || 0);
-    return { ...b, total_usd: service === 'video' ? video : service === 'audio' ? total - video : 0 };
+    const audio = b.audio_usd != null ? Number(b.audio_usd) : total - video;
+    return { ...b, total_usd: service === 'video' ? video : service === 'audio' ? audio : 0 };
   };
   return { ...d, service, subscriptions: (d.subscriptions || []).filter((s) => garde(s.provider)),
     payments: (d.payments || []).filter((p) => garde(p.provider)), engine_usage: (d.engine_usage || []).filter((u) => garde(u.provider)),
-    books: service === 'commun' ? [] : (d.books || []).map(livre).filter((b) => service !== 'video' || Number(b.total_usd) > 0) };
+    books: service === 'commun' ? [] : (d.books || []).map(livre).filter((b) => service !== 'video' || Number(b.total_usd) > 0 || b.video_state) };
+}
+
+// Coût complet de chaque service ce mois : abonnements propres + appels payants mesurés + part du commun.
+// Commun = abonnements « commun » actifs + dépassement GitHub ; réparti au prorata des appels payants du mois
+// (règle expliquée dans le Wiki ; mois sans appel : tout sur le Livre audio). Pur, testé.
+export function comparer(d, auj = aujourdhui()) {
+  const c = calculer({ ...d, service: 'tout' }, auj);
+  const su = d.service_usage || {};
+  const subs = (d.subscriptions || []).filter((s) => s.active);
+  const fixe = (k) => subs.filter((s) => (s.service || 'audio') === k).reduce((t, s) => t + (Number(s.monthly_usd) || 0), 0);
+  // Repli si la base n'a pas encore la conso par service : par fournisseur.
+  const appels = (k) => (su[k] ? Number(su[k].month_usd || 0)
+    : (d.engine_usage || []).filter((u) => serviceDe(d, u.provider) === k).reduce((t, u) => t + Number(u.month_usd || 0), 0));
+  const commun = fixe('commun') + (c.gh.depassement || 0);
+  const directs = { audio: appels('audio'), video: appels('video') };
+  const part = repartirCommun(commun, directs);
+  const prod = d.productions || {};
+  const ligne = (k) => {
+    const total = fixe(k) + directs[k] + part[k];
+    const p = prod[k] || {};
+    return { service: k, fixe: fixe(k), appels: directs[k], commun: part[k], total, productions: Number(p.total || 0),
+      publiees: Number(p.succeeded || 0), duMois: Number(p.month || 0), depuisDebut: su[k] ? Number(su[k].all_usd || 0) : null,
+      parProduction: Number(p.month || 0) > 0 ? total / Number(p.month) : null };
+  };
+  return { audio: ligne('audio'), video: ligne('video'), commun, partVideo: part.partVideo, partAudio: part.partAudio };
+}
+
+export function carteComparaison(d, service) {
+  const k = comparer(d);
+  const cols = [['audio', 'Livre audio'], ['video', 'Livre animé']].filter(([s]) => service === 'tout' || service === s || service === 'commun');
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  const L = (lib, f) => [lib, ...cols.map(([s]) => f(k[s]))];
+  return carte(service === 'tout' || service === 'commun' ? 'Comparer les services (ce mois)' : 'Coût complet du service (ce mois)',
+    tableau(['', ...cols.map(([, n]) => n)], [
+      L('Abonnements propres', (x) => usd(x.fixe)),
+      L('Appels payants (moteur)', (x) => usd(x.appels, 3)),
+      L('Part du commun', (x) => `${usd(x.commun)} (${pct(x.service === 'video' ? k.partVideo : k.partAudio)})`),
+      L('Coût complet', (x) => el('strong', {}, usd(x.total))),
+      L('Productions démarrées ce mois', (x) => nb(x.duMois)),
+      L('Coût complet par production du mois', (x) => (x.parProduction == null ? '—' : usd(x.parProduction))),
+      L('Productions au total (publiées)', (x) => `${nb(x.productions)} (${nb(x.publiees)})`),
+      L('Appels payants depuis le début', (x) => (x.depuisDebut == null ? '—' : usd(x.depuisDebut, 3))),
+    ]),
+    muet(`Commun ce mois (GitHub, Supabase et autres services partagés) : ${usd(k.commun)}. Règle : réparti au prorata des appels payants de chaque service ce mois-ci ; un mois sans appel, tout va au Livre audio. Détail dans le Wiki.`));
 }
 
 export function calculer(d, auj = aujourdhui()) {
@@ -142,7 +188,7 @@ function ongletResume(d, c) {
     s.storage_bytes != null ? jauge(Number(s.storage_bytes) / 1048576, lim, `Fichiers : ${mo(s.storage_bytes)} sur ${nb(lim)} Mo (${nb(s.storage_files)} fichiers).`) : null,
     s.db_bytes != null ? jauge(Number(s.db_bytes) / 1048576, 500, `Base : ${mo(s.db_bytes)} sur 500 Mo.`) : null,
     muet(c.sub.supabase?.plan === 'Gratuit' ? 'Plan gratuit. Au-delà de 1 Go de fichiers, il faudra le plan Pro (25 $ par mois).' : `Plan ${c.sub.supabase?.plan || '—'}.`)));
-  return [k, lignes.length ? el('div', { class: 'cs-grille' }, lignes) : muet('Aucun fournisseur dans ce service.')];
+  return [k, carteComparaison(d.brut || d, d.service), lignes.length ? el('div', { class: 'cs-grille' }, lignes) : muet('Aucun fournisseur dans ce service.')];
 }
 
 function topWorkflows(r) {
@@ -225,20 +271,21 @@ function ongletVerse(d, c, ctx) {
 function ongletLivres(d, c) {
   const l = c.livres;
   return [el('div', { class: 'cs-tuiles cs-kpis' }, tuile('Livres', nb(l.length), `${c.publies.length} publié(s)`), tuile('Coût total des livres', usd(c.totalLivres, 3)),
-    tuile('Moyenne par livre publié', usd(c.moyennePublie, 3), d.service === 'video' ? 'Vidéo fal.ai' : d.service === 'audio' ? 'Livre audio seul' : 'Livre audio + vidéo')),
-  carte('Coût de chaque livre (moteur)', l.length ? tableau(['Livre', 'Ajouté le', 'Offre', 'État', 'Voix', 'Lecture', 'Qui parle', 'Vidéo', 'Total'],
-    l.map((b) => [b.title + (b.private ? ' (privé)' : ''), jour(b.created_at), OFFRES[b.offer] || b.offer, ETATS[b.state] || b.state, usd(b.elevenlabs_usd, 3), usd(b.openai_usd, 3), usd(b.anthropic_usd || 0, 3), usd(b.video_usd || 0, 3), el('strong', {}, usd(b.total_usd, 3))]),
+    tuile('Moyenne par livre publié', usd(c.moyennePublie, 3), d.service === 'video' ? 'Livre animé seul' : d.service === 'audio' ? 'Livre audio seul' : 'Livre audio + livre animé')),
+  carte('Coût de chaque livre (moteur)', l.length ? tableau(['Livre', 'Ajouté le', 'Offre', 'État audio', 'Voix', 'Lecture', 'Qui parle', 'Livre animé', 'Total'],
+    l.map((b) => [b.title + (b.private ? ' (privé)' : ''), jour(b.created_at), OFFRES[b.offer] || b.offer, ETATS[b.state] || b.state, usd(b.elevenlabs_usd, 3), usd(b.openai_usd, 3), usd(b.anthropic_usd || 0, 3), usd(b.video_usd || 0, 3) + (b.video_state ? ` · ${ETATS[b.video_state] || b.video_state}` : ''), el('strong', {}, usd(b.total_usd, 3))]),
     [el('strong', {}, 'Total'), '', '', '', '', '', '', '', el('strong', {}, usd(c.totalLivres, 3))]) : muet('Aucun livre traité par le moteur.'),
   muet('La voix est comptée au prix des caractères du forfait ElevenLabs : c’est une part de l’abonnement, pas une facture en plus. Les livres supprimés lors du ménage n’apparaissent plus ici mais restent dans les totaux du mois.'))];
 }
 
-export async function montrerCoutsOnglets(racine, { supabase }) {
+export async function montrerCoutsOnglets(racine, { supabase, service: choisi } = {}) {
   racine.classList.add('cs-page');
   let actif = new URLSearchParams(location.search).get('onglet') || (() => { try { return localStorage.getItem(MEMO); } catch { return null; } })() || 'resume';
   if (!ONGLETS.some(([k]) => k === actif)) actif = 'resume';
   const nav = el('div', { class: 'cs-onglets', role: 'tablist', 'aria-label': 'Sections des coûts' });
   const filtre = el('div', { class: 'cs-filtre', role: 'group', 'aria-label': 'Service' });
   let service = (() => { try { return localStorage.getItem(MEMO + '-service'); } catch { return null; } })() || 'tout';
+  if (choisi && choisi !== 'tout') service = choisi;   // le choix global du Studio (Audio / Vidéo) l'emporte
   if (!SERVICES.some(([k]) => k === service)) service = 'tout';
   const corps = el('div', { class: 'cs-contenu cs-onglet-corps', role: 'tabpanel' });
   const page = el('div', { class: 'cs-contenu' },
@@ -271,7 +318,7 @@ export async function montrerCoutsOnglets(racine, { supabase }) {
       corps.replaceChildren(carte('Coûts', muet(/not_authorized|null/.test(donnees.erreur) ? 'Accès réservé à l’administrateur.' : /function|does not exist|PGRST/.test(donnees.erreur) ? 'Mise à jour du moteur en attente : cet onglet s’activera tout seul. L’onglet « Suivi détaillé » reste disponible.' : 'Information indisponible pour le moment.')));
       return;
     }
-    const vues = filtrer(donnees, service);
+    const vues = { ...filtrer(donnees, service), brut: donnees };
     const c = calculer(vues);
     // Le formulaire de paiement propose toujours tous les fournisseurs.
     const vue = actif === 'abonnements' ? ongletAbonnements(vues, c, ctx) : actif === 'verse' ? ongletVerse({ ...vues, subscriptions: donnees.subscriptions }, c, ctx) : actif === 'livres' ? ongletLivres(vues, c) : ongletResume(vues, c);

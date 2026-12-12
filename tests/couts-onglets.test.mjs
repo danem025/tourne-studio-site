@@ -1,6 +1,6 @@
 // node tests/couts-onglets.test.mjs : calculs de la page Coûts (sans navigateur).
 import assert from 'node:assert/strict';
-const { calculer } = await import('../couts-onglets.js');
+const { calculer, comparer } = await import('../couts-onglets.js');
 
 const d = {
   month_start: '2026-12-01',
@@ -62,4 +62,16 @@ assert.equal(a.totalVerse, 15, 'audio : ElevenLabs 5 + OpenAI 10, sans GitHub ni
 assert.ok(Math.abs(a.totalLivres - 0.6) < 1e-9, 'la part vidéo est retirée du livre');
 assert.equal(calculer(filtrer(ds, 'commun'), '2026-12-12').totalVerse, 20);
 assert.equal(calculer(filtrer(ds, 'tout'), '2026-12-12').totalVerse, 60);
+
+// Comparaison des services : coût complet = abonnements propres + appels du mois + part du commun (au prorata des appels).
+const dc = { ...ds, month_start: '2026-12-01',
+  subscriptions: ds.subscriptions.map((s) => (s.provider === 'supabase' ? { ...s, monthly_usd: 20, active: true } : s.provider === 'github' ? { ...s, monthly_usd: 0, active: true } : s)),
+  service_usage: { audio: { month_usd: 3, all_usd: 9 }, video: { month_usd: 1, all_usd: 1 } },
+  productions: { audio: { total: 10, succeeded: 8, month: 3 }, video: { total: 1, succeeded: 0, month: 1 } } };
+const k = comparer(dc, '2026-12-12');
+assert.equal(k.commun - (calculer(dc, '2026-12-12').gh.depassement || 0), 20 + dc.subscriptions.filter((s) => s.active && s.service === 'commun' && !['supabase', 'github'].includes(s.provider)).reduce((t, s) => t + Number(s.monthly_usd || 0), 0));
+assert.equal(k.partVideo, 0.25);
+assert.ok(Math.abs(k.video.commun - k.commun * 0.25) < 1e-9);
+assert.ok(Math.abs(k.video.total - (1 + k.commun * 0.25)) < 1e-9, 'vidéo : appels + part du commun');
+assert.equal(k.audio.productions, 10); assert.equal(k.video.parProduction, k.video.total);
 console.log('services OK');
