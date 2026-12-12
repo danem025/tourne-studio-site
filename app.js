@@ -961,7 +961,7 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   if(view!=='book')activeBookId=null;
   if(view==='projets')import('./projets.js?v=20261212-1').then(m=>m.montrerProjets($('#view-projets'),{supabase})).catch(()=>{$('#view-projets').textContent='Projets indisponibles pour le moment.';});
   if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
-  if(view==='couts')import('./couts-onglets.js?v=20261212-2').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
+  if(view==='couts')import('./couts-onglets.js?v=20261212-3').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});
 }
