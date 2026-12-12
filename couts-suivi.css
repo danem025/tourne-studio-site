@@ -56,3 +56,6 @@
 .cs-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0}.cs-dl dt{color:var(--cs-muet)}.cs-dl dd{margin:0}
 .cs-carte details>summary{cursor:pointer;color:var(--cs-accent);font-weight:600;margin-top:8px}
 .cs-table tfoot td{border-top:2px solid var(--cs-bord)}
+.cs-filtre{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cs-filtre[hidden]{display:none}
+.cs-puce{border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+.cs-etiquette{font-size:.75rem;font-weight:600;color:var(--cs-muet);border:1px solid var(--cs-bord);border-radius:999px;padding:2px 8px;vertical-align:middle}

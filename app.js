@@ -960,7 +960,7 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   $('#current-crumb').textContent=({overview:'Vue d’ensemble',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
   if(view!=='book')activeBookId=null;
   if(view==='wiki')import('./wiki.js?v=20261212-1').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
-  if(view==='couts')import('./couts-onglets.js?v=20261212-2').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
+  if(view==='couts')import('./couts-onglets.js?v=20261212-3').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});
 }

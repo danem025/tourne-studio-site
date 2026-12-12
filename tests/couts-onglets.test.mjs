@@ -44,3 +44,22 @@ assert.equal(c2.elevenlabs.utilise, 1, 'repli sur le reste connu du moteur');
 const c3 = calculer({}, '2026-12-12');
 assert.equal(c3.totalVerse, 0); assert.equal(c3.moyennePublie, null); assert.equal(c3.elevenlabs, null);
 console.log('couts-onglets OK');
+
+// Services : filtre Audio / Vidéo / Commun.
+const { filtrer } = await import('../couts-onglets.js');
+const ds = { ...d,
+  subscriptions: [...d.subscriptions.map((s) => ({ ...s, service: ['github', 'supabase'].includes(s.provider) ? 'commun' : 'audio' })),
+    { provider: 'openai', label: 'OpenAI', monthly_usd: 0, active: true, service: 'audio' },
+    { provider: 'fal', label: 'fal.ai', monthly_usd: 0, active: true, service: 'video' }],
+  payments: [...d.payments, { id: 9, paid_on: '2026-12-12', provider: 'fal', kind: 'recharge', amount_usd: 25 }],
+  books: [{ id: 'a', state: 'succeeded', total_usd: 0.8, video_usd: 0.5 }, { id: 'b', state: 'succeeded', total_usd: 0.3, video_usd: 0 }] };
+const v = calculer(filtrer(ds, 'video'), '2026-12-12');
+assert.equal(v.totalVerse, 25, 'vidéo : seul fal.ai');
+assert.equal(v.livres.length, 1); assert.equal(v.totalLivres, 0.5);
+assert.equal(v.sub.github, undefined, 'GitHub est commun, pas vidéo');
+const a = calculer(filtrer(ds, 'audio'), '2026-12-12');
+assert.equal(a.totalVerse, 15, 'audio : ElevenLabs 5 + OpenAI 10, sans GitHub ni fal');
+assert.ok(Math.abs(a.totalLivres - 0.6) < 1e-9, 'la part vidéo est retirée du livre');
+assert.equal(calculer(filtrer(ds, 'commun'), '2026-12-12').totalVerse, 20);
+assert.equal(calculer(filtrer(ds, 'tout'), '2026-12-12').totalVerse, 60);
+console.log('services OK');
