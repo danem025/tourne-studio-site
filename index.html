@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f5ec">
   <title>Tourne Studio — production</title>
   <link rel="stylesheet" href="styles.css?v=20261211-4">
-  <link rel="stylesheet" href="couts-suivi.css?v=20261206-2">
+  <link rel="stylesheet" href="couts-suivi.css?v=20261212-1">
 </head>
 <body>
   <div id="login" class="login-shell" hidden>
@@ -35,7 +35,7 @@
         <a class="nav-item" href="?page=books" data-view="books" title="Livres"><span>▤</span> Livres <span class="nav-count" id="nav-book-count">0</span></a>
         <a class="nav-item" href="?page=queue" data-view="queue" title="File de traitement"><span>◷</span> File de traitement</a>
         <a class="nav-item" href="?page=logs" data-view="logs" title="Journal"><span>≡</span> Journal</a>
-        <a class="nav-item" href="?page=couts" data-view="couts" title="Coûts &amp; suivi"><span>$</span> Coûts &amp; suivi</a>
+        <a class="nav-item" href="?page=couts" data-view="couts" title="Coûts"><span>$</span> Coûts</a>
       </nav>
       <div class="sidebar-bottom"><span class="green-dot"></span> Projet isolé · Supabase Frankfurt <button id="sign-out" class="sign-out">Déconnexion</button></div>
     </aside>
@@ -44,7 +44,7 @@
       <header class="topbar"><div><a class="crumb" href="?page=overview" data-view="overview">Tourne Studio</a><span class="crumb-sep">/</span><span id="current-crumb">Vue d’ensemble</span></div><div class="profile"><span class="green-dot"></span><span id="user-email"></span></div></header>
       <section id="view-overview" class="view">
         <div class="page-heading"><div><p class="eyebrow">STUDIO DE PRODUCTION</p><h1>Vue d’ensemble</h1><p class="muted">Les livres reçus, les traitements et les points à vérifier.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a> · <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
+        <p class="page-links">Voir aussi : <a href="?page=couts" data-view="couts">Coûts</a> · <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
         <div class="stat-grid">
           <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon lavender">▤</span><div><span class="stat-label">Livres reçus</span><strong id="stat-total">0</strong></div></a>
           <a class="stat-card" href="?page=queue" data-view="queue"><span class="stat-icon blue">◷</span><div><span class="stat-label">En file</span><strong id="stat-queued">0</strong></div></a>
@@ -58,14 +58,14 @@
 
       <section id="view-books" class="view" hidden>
         <div class="page-heading"><div><p class="eyebrow">CATALOGUE DE PRODUCTION</p><h1>Livres</h1><p class="muted">Une fiche indépendante par livre.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
+        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=couts" data-view="couts">Coûts</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
         <div id="books-list" class="book-list"></div><div id="books-empty" class="panel empty-state"><div class="empty-icon">▧</div><h3>Aucun livre pour le moment</h3><p>Importez un PDF pour commencer une nouvelle production.</p><button class="button primary" data-action="new-book">Ajouter un livre</button></div>
       </section>
 
       <section id="view-queue" class="view" hidden>
         <div class="page-heading"><div><p class="eyebrow">TRAITEMENT DES LIVRES</p><h1>File de traitement</h1><p class="muted">Chaque livre déposé, seul ou dans un lot : en attente, en cours, en pause, publié ou échoué. Un livre échoué ne bloque pas les autres.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
         <div id="queue-summary" class="queue-summary"></div>
-        <p class="page-links">Voir aussi : <a href="?page=books" data-view="books">Livres</a> · <a href="?page=logs" data-view="logs">Journal</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a></p>
+        <p class="page-links">Voir aussi : <a href="?page=books" data-view="books">Livres</a> · <a href="?page=logs" data-view="logs">Journal</a> · <a href="?page=couts" data-view="couts">Coûts</a></p>
         <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>LIVRE</th><th>DÉPOSÉ</th><th>LOT</th><th>STATUT</th><th>DÉTAIL</th></tr></thead><tbody id="queue-rows"></tbody></table></div><div id="queue-empty" class="empty-state"><div class="empty-icon">◷</div><h3>La file est vide</h3><p>Les prochains imports apparaîtront ici.</p></div></div>
         <div class="notice"><span>⚙</span><div><strong>Comment la file avance</strong><p>Trois livres sont traités en même temps, les plus anciens d’abord. Quand le crédit de voix du mois manque, les livres passent « en pause » et reprennent seuls à la remise à zéro, sans échouer. Les doublons (même PDF) sont ignorés au dépôt.</p></div></div>
       </section>
@@ -74,12 +74,12 @@
 
       <section id="view-logs" class="view" hidden>
         <div class="page-heading"><div><p class="eyebrow">TRAÇABILITÉ</p><h1>Journal</h1><p class="muted">Les événements et erreurs du studio.</p></div><button id="refresh-logs" class="button secondary">Actualiser</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=books" data-view="books">Livres</a> · <a href="?page=couts" data-view="couts">Coûts &amp; suivi</a></p>
+        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=books" data-view="books">Livres</a> · <a href="?page=couts" data-view="couts">Coûts</a></p>
         <div id="logs-list" class="log-list"></div><div id="logs-empty" class="panel empty-state"><div class="empty-icon">≡</div><h3>Aucun événement</h3><p>Les événements de production s’afficheront ici.</p></div>
       </section>
 
       <section id="view-book" class="view" hidden>
-        <div class="book-nav"><button id="book-back" class="back-button">← Livres</button><a class="back-button" href="?page=couts" data-view="couts">Coûts &amp; suivi →</a><a class="back-button" href="?page=logs" data-view="logs">Journal →</a></div><div id="book-detail"></div>
+        <div class="book-nav"><button id="book-back" class="back-button">← Livres</button><a class="back-button" href="?page=couts" data-view="couts">Coûts →</a><a class="back-button" href="?page=logs" data-view="logs">Journal →</a></div><div id="book-detail"></div>
       </section>
     </main>
   </div>
@@ -105,6 +105,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261211-4"></script>
+  <script type="module" src="app.js?v=20261212-1"></script>
 </body>
 </html>
