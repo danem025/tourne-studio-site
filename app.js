@@ -204,7 +204,7 @@ function notify(message) { const el=$('#toast'); el.textContent=message;el.class
 function showAuth() { $('#login').hidden=false; $('#app').hidden=true; }
 function showApp() { $('#login').hidden=true; $('#app').hidden=false; $('#user-email').textContent=currentUser.email||''; }
 function bookPermalink(bookId) { const url=new URL(window.location.pathname,window.location.origin);url.searchParams.set('book',bookId);return url.href; }
-const STUDIO_VIEWS=['overview','books','queue','logs','couts','wiki'];
+const STUDIO_VIEWS=['overview','books','queue','logs','couts','projets','wiki'];
 let routeApplied=false;
 function updateStudioHistory(view,{bookId=activeBookId,mode='push'}={}) {
   const url=new URL(window.location.href);
@@ -957,9 +957,10 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   $$('.view').forEach(v=>v.hidden=true);
   const target=$(`#view-${view}`);if(target)target.hidden=false;
   $$('.nav-item').forEach(n=>{const on=n.dataset.view===view;n.classList.toggle('active',on);if(on)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
-  $('#current-crumb').textContent=({overview:'Vue d’ensemble',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
+  $('#current-crumb').textContent=({overview:'Vue d’ensemble',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',projets:'Projets',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
   if(view!=='book')activeBookId=null;
-  if(view==='wiki')import('./wiki.js?v=20261212-1').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
+  if(view==='projets')import('./projets.js?v=20261212-1').then(m=>m.montrerProjets($('#view-projets'),{supabase})).catch(()=>{$('#view-projets').textContent='Projets indisponibles pour le moment.';});
+  if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
   if(view==='couts')import('./couts-onglets.js?v=20261212-2').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});

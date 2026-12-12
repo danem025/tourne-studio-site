@@ -162,3 +162,27 @@ a.crumb{color:#9aa5a3}a.crumb:hover{text-decoration:underline}
 .wiki-etapes code{white-space:nowrap}
 @media(max-width:900px){.wiki-grille{grid-template-columns:1fr}.wiki-sommaire{position:static}}
 @media(max-width:600px){.wiki-carte{padding:16px}.wiki-table thead{display:none}.wiki-table tr{display:block;border-bottom:2px solid var(--line);padding:6px 0}.wiki-table td{display:block;border:0;padding:4px 2px}.wiki-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase}}
+
+/* Page Projets (projets.js) */
+.projet-filtres{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
+.projet-filtre{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 12px system-ui,sans-serif;color:#405462;cursor:pointer}
+.projet-filtre.actif{background:#2d5a34;border-color:#2d5a34;color:#fff}
+.projet-sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.projet-grille{display:grid;gap:12px}
+.projet-carte{background:#fff;border:1px solid var(--line);border-radius:13px;color:#334658;font-size:14px;line-height:1.55}
+.projet-carte>summary{list-style:none;cursor:pointer;padding:16px 20px}.projet-carte>summary::-webkit-details-marker{display:none}
+.projet-carte[open]>summary{border-bottom:1px solid var(--line)}
+.projet-tete{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.projet-titre{font:800 16px system-ui,sans-serif;color:var(--ink);margin-right:4px}
+.projet-etat{border-radius:999px;padding:2px 9px;font:700 11px system-ui,sans-serif;background:#eef1f4;color:#405462}
+.projet-etat.mint{background:#e5f4e7;color:#2d6b35}.projet-etat.blue{background:#e6eefb;color:#2e5a9c}.projet-etat.lavender{background:#efeafb;color:#5b46a0}
+.projet-etat.amber{background:#fff3dc;color:#8c6b2e}.projet-etat.gris{background:#eef0f2;color:#6b7783}
+.projet-domaine{font:600 11px system-ui,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.projet-objectif{margin:8px 0 4px}.projet-meta{margin:0}
+.projet-corps{padding:6px 20px 16px;display:grid;gap:4px}
+.projet-section h3{font:700 14px system-ui,sans-serif;color:var(--ink);margin:12px 0 6px}
+.projet-section ul,.projet-section ol{margin:0 0 8px;padding-left:22px}.projet-section li{margin:3px 0}.projet-section p{margin:0 0 8px}
+.projet-section code,.projet-orphelines code{background:#f1f4f0;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#2d5a34}
+.projet-section a,.projet-orphelines a{color:#48874d;font-weight:600;word-break:break-all}
+.projet-prs{list-style:none;padding:0!important}.projet-prs li{padding:3px 0;border-bottom:1px dashed #eef0ee}
+.projet-orphelines{margin-top:14px}.projet-orphelines summary{cursor:pointer;font-weight:700}
