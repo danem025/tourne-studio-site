@@ -1,6 +1,6 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
@@ -11,3 +11,10 @@ page (`service.js`, retenu dans le navigateur, `?service=` dans l'adresse) filtr
 Services. Les productions de chaque livre viennent du RPC `tourne_productions` ; la fiche livre a un onglet par production
 (`tourne_production_detail`) ; le Journal lit `tourne_journal`. Si la base n'a pas encore ces RPC, les pages se replient sur
 l'affichage précédent.
+
+Clients (menu « Clients », `clients.js`) : une fiche par éditeur (statut, contact, notes, choix par défaut, livres, coût) et
+son lien privé `client.html?k=<jeton>` (copier, remplacer, couper). La page d'un client (`client.html`, `client.js`) n'a
+pas d'identifiant : elle parle à la base en anonyme, seulement par les RPC `portal_*` qui exigent le jeton. Le client y
+dépose ses PDF ou un ZIP, choisit le service (audio, ou audio + vidéo et son type), les options audio et le genre, puis suit
+ses livres et corrige leur genre. Les choix et leurs explications sont dans `offres.js`, partagé avec la fenêtre
+« Ajouter des livres » du Studio. Base : migration `20261219180000_client_spaces.sql` du moteur.

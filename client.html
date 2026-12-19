@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ec">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Tourne · Votre espace</title>
+  <link rel="stylesheet" href="styles.css?v=20261219-clients">
+  <style>
+    .portal{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+    .portal-head{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+    .portal-head h1{margin:2px 0 0;font:800 26px system-ui,sans-serif;color:var(--ink)}
+    .portal-grid{display:grid;gap:16px}
+    .portal .detail-panel h2{font:700 16px system-ui,sans-serif;margin:0 0 6px}
+    .portal form .upload-drop{min-height:120px}
+    .pbooks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .pbook{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fff}
+    .pbook-main{display:grid;gap:3px;min-width:0}.pbook-main strong{color:#273a4b;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+    .pbook small{color:#71808d;font-size:11px}.pbook-video{color:#4d83a3!important}
+    .pbook-genre{display:grid;gap:3px;font-size:10px;font-weight:700;color:#71808d}
+    .pbook-genre select{height:32px;border:1px solid #dce4df;border-radius:8px;padding:0 8px;background:#fff;font:inherit;font-size:12px}
+    .pbook-state{display:grid;gap:3px;justify-items:end}
+    .portal-results{margin:10px 0 0;padding-left:20px;display:grid;gap:3px;font-size:12px}
+    .portal-results li{display:flex;justify-content:space-between;gap:10px}.portal-results em{font-style:normal;color:#8b979c}
+    .portal-results .is-queued em{color:#41834a}.portal-results .is-error em{color:#b94f4f}.portal-results .is-running em{color:#9a7625}
+    @media(max-width:640px){.pbook{grid-template-columns:1fr}.pbook-state{justify-items:start}}
+  </style>
+</head>
+<body>
+  <main class="portal">
+    <header class="portal-head"><span class="brand-mark">T</span><div><p class="eyebrow">ESPACE PRIVÉ · TOURNE</p><h1 id="client-name">Votre espace</h1></div></header>
+    <p id="portal-error" class="panel empty-state" hidden></p>
+    <div id="portal-main" class="portal-grid" hidden>
+      <section class="detail-panel">
+        <h2>Déposer des livres</h2>
+        <p class="muted">Un PDF, plusieurs PDF ou un ZIP qui en contient. Chaque livre est traité à part ; vous suivez son avancement ci-dessous. <span id="private-note"></span></p>
+        <form id="upload-form">
+          <label class="upload-drop" for="pdf-file"><span class="upload-icon">↑</span><strong id="file-name">Choisir des PDF ou un ZIP, ou les déposer ici</strong><small>PDF ou ZIP de PDF · 50 Mo au plus par PDF · le même fichier n’est jamais compté deux fois</small><input id="pdf-file" type="file" multiple accept="application/pdf,.pdf,application/zip,.zip"></label>
+          <ol id="results" class="portal-results"></ol>
+          <div id="offer-slot"></div>
+          <p id="send-message" class="form-message" role="status"></p>
+          <div class="modal-actions"><button id="send" class="button primary" type="submit" disabled>Envoyer</button></div>
+        </form>
+      </section>
+      <section class="detail-panel">
+        <div class="outbox-heading"><div><h2>Vos livres</h2><p class="muted" id="books-count"></p></div><button id="refresh" class="button secondary" type="button">Actualiser</button></div>
+        <p class="muted">Le genre est détecté à la lecture des pages ; corrigez-le si besoin, il guide la lecture des bulles et le style de la vidéo.</p>
+        <ul id="books" class="pbooks"></ul>
+        <p id="books-empty" class="muted" hidden>Aucun livre pour le moment.</p>
+      </section>
+    </div>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="config.js"></script>
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+    import { demarrer } from './client.js?v=20261219-1';
+    const token = new URLSearchParams(location.search).get('k') || '';
+    demarrer({ createClient, config: window.TOURNE_STUDIO_CONFIG || {}, root: document, token });
+  </script>
+</body>
+</html>
