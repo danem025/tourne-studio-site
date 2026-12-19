@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ec">
   <title>Tourne Studio — production</title>
-  <link rel="stylesheet" href="styles.css?v=20261212-services">
+  <link rel="stylesheet" href="styles.css?v=20261219-clients">
   <link rel="stylesheet" href="couts-suivi.css?v=20261212-1">
 </head>
 <body>
@@ -37,6 +37,7 @@
         <a class="nav-item" href="?page=logs" data-view="logs" title="Journal"><span>≡</span> Journal</a>
         <a class="nav-item" href="?page=couts" data-view="couts" title="Coûts"><span>$</span> Coûts</a>
         <a class="nav-item" href="?page=services" data-view="services" title="Services : Livre audio, Livre animé et commun : stack, coûts, chantiers"><span>◧</span> Services</a>
+        <a class="nav-item" href="?page=clients" data-view="clients" title="Clients : les éditeurs, leur lien privé et leurs livres"><span>☺</span> Clients</a>
         <a class="nav-item" href="?page=wiki" data-view="wiki" title="Wiki : qui fait quoi"><span>?</span> Wiki</a>
       </nav>
       <div class="sidebar-bottom"><span class="green-dot"></span> Projet isolé · Supabase Frankfurt <button id="sign-out" class="sign-out">Déconnexion</button></div>
@@ -76,6 +77,7 @@
       <section id="view-couts" class="view" hidden></section>
 
       <section id="view-services" class="view" hidden></section>
+      <section id="view-clients" class="view" hidden></section>
       <section id="view-wiki" class="view" hidden></section>
 
       <section id="view-logs" class="view" hidden>
@@ -95,14 +97,8 @@
       <button type="button" class="modal-close" id="close-upload" aria-label="Fermer">×</button>
       <p class="eyebrow">NOUVELLE PRODUCTION</p><h2>Ajouter des livres</h2><p class="muted">Déposez un PDF, plusieurs PDF ou un ZIP qui en contient (une centaine, c’est prévu). Chaque livre entre dans la file et sort seul, publié.</p>
       <label class="upload-drop" for="pdf-file"><span class="upload-icon">↑</span><strong id="file-name">Choisir des PDF ou un ZIP, ou les déposer ici</strong><small id="pdf-file-help">PDF ou ZIP de PDF · plusieurs fichiers possibles · 50 Mo au plus par PDF</small><input id="pdf-file" type="file" multiple accept="application/pdf,.pdf,application/zip,.zip" aria-describedby="pdf-file-help"></label>
-      <fieldset class="offer-choice"><legend>Options de production</legend>
-        <label><input type="radio" name="voice_mode" value="single" checked> <strong>Une voix</strong> · un narrateur pour tout le livre</label>
-        <label><input type="radio" name="voice_mode" value="multi"> <strong>Plusieurs voix</strong> · une voix par personnage</label>
-        <label class="offer-check"><input type="checkbox" name="with_music"> <strong>Musique</strong> · en fond, dans le mode Écouter</label>
-        <label class="offer-check"><input type="checkbox" name="with_ambience"> <strong>Ambiance</strong> · un fond sonore continu sous chaque page</label>
-        <label class="offer-check"><input type="checkbox" name="with_effects"> <strong>Effets sonores</strong> · des bruits ponctuels calés sur un mot</label>
-        <label class="offer-check"><input type="checkbox" id="batch-private" name="batch_private"> <strong>Privé</strong> · essai, jamais publié dans l’app</label>
-      </fieldset>
+      <label id="upload-client-row" class="upload-client" hidden>Client (éditeur)<select id="upload-client" name="client_id"></select><small>Les livres d’un client apparaissent sur sa page privée ; ses choix par défaut sont cochés ci-dessous.</small></label>
+      <div id="offer-slot"></div>
       <div id="batch-summary" class="batch-summary" hidden></div>
       <div id="upload-progress" class="progress-wrap" hidden><div class="progress-caption"><span id="upload-status">Préparation…</span><span id="upload-percent">0 %</span></div><div class="progress-track"><span id="upload-progress-bar"></span></div></div>
       <p id="upload-message" class="form-message" role="status"></p>
@@ -111,6 +107,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261212-services"></script>
+  <script type="module" src="app.js?v=20261219-clients"></script>
 </body>
 </html>
