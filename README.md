@@ -1,6 +1,6 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
@@ -18,3 +18,10 @@ pas d'identifiant : elle parle à la base en anonyme, seulement par les RPC `por
 dépose ses PDF ou un ZIP, choisit le service (audio, ou audio + vidéo et son type), les options audio et le genre, puis suit
 ses livres et corrige leur genre. Les choix et leurs explications sont dans `offres.js`, partagé avec la fenêtre
 « Ajouter des livres » du Studio. Base : migration `20261219180000_client_spaces.sql` du moteur.
+
+Navigation (refonte du 2026-12-19) : menu en trois groupes (Au quotidien : Accueil, Livres, Clients ; Suivi du moteur :
+File de traitement, Journal ; Pilotage : Coûts, Services et chantiers, Wiki), bouton « Ajouter des livres » toujours en haut
+du menu, menu repliable sur téléphone. L'Accueil commence par « À traiter » (`accueil.js`, calculs purs) ; les Livres ont
+une recherche et des filtres (état, client) ; Clients = liste à gauche, fiche à onglets à droite (`?client=…&onglet=…`).
+Les styles de la refonte sont à la fin de `styles.css`, chargé après `couts-suivi.css` pour l'emporter. Rien en dessous de
+12 px. Aucune donnée ni RPC nouveaux.

@@ -41,10 +41,12 @@ async function copier(texte, notify) {
   try { await navigator.clipboard.writeText(texte); notify?.('Lien copié.'); } catch { notify?.('Sélectionnez le lien et copiez-le.'); }
 }
 
-// Liste des clients, puis la fiche de celui qui est ouvert. ctx : { supabase, books, notify, ouvrirLivre, deposer }
+// Liste des clients à gauche, fiche du client ouvert à droite (onglets Livres / Accès / Fiche).
+// ctx : { supabase, books, notify, ouvrirLivre, deposer }
+const ONGLETS_FICHE = [['livres', 'Livres'], ['acces', 'Lien privé'], ['fiche', 'Fiche et réglages']];
 export async function montrerClients(root, ctx) {
   const { supabase } = ctx;
-  root.replaceChildren(el('p', { class: 'muted' }, 'Chargement des clients…'));
+  if (!root.childElementCount) root.replaceChildren(el('p', { class: 'muted' }, 'Chargement des clients…'));
   const r = await supabase.rpc('tourne_clients');
   if (r.error) {
     root.replaceChildren(el('div', { class: 'panel empty-state' }, el('h3', {}, 'Clients indisponibles'),
@@ -52,35 +54,56 @@ export async function montrerClients(root, ctx) {
     return;
   }
   const clients = r.data || [];
-  const ouvert = new URL(window.location.href).searchParams.get('client');
+  const url = new URL(window.location.href);
+  let ouvert = url.searchParams.get('client');
+  if (!ouvert && clients.length && window.matchMedia?.('(min-width: 900px)').matches) ouvert = clients[0].id;
+  const onglet = url.searchParams.get('onglet') || 'livres';
   const head = el('div', { class: 'page-heading' },
-    el('div', {}, el('p', { class: 'eyebrow' }, 'BACK OFFICE'), el('h1', {}, 'Clients'),
-      el('p', { class: 'muted' }, 'Une fiche par éditeur, avec son lien privé : il y dépose ses livres, choisit audio ou vidéo et suit leur avancement, sans identifiant.')),
+    el('div', {}, el('h1', {}, 'Clients'),
+      el('p', { class: 'muted' }, 'Une fiche par éditeur. Son lien privé lui sert à déposer ses livres, choisir audio ou vidéo et suivre l’avancement, sans identifiant.')),
     el('button', { class: 'button primary', type: 'button', onclick: () => nouveau() }, '＋ Nouveau client'));
-  const liste = el('div', { class: 'client-list' });
+  const liste = el('nav', { class: 'client-list', 'aria-label': 'Clients' });
   const fiche = el('div', { class: 'client-fiche' });
-  root.replaceChildren(head, liste, fiche);
-  if (!clients.length) liste.append(el('div', { class: 'panel empty-state' }, el('h3', {}, 'Aucun client pour le moment'),
-    el('p', {}, 'Créez la fiche d’un éditeur : son lien privé est prêt aussitôt.')));
-  for (const c of clients) {
-    liste.append(el('button', { type: 'button', class: `client-card${c.id === ouvert ? ' actif' : ''}`, onclick: () => ouvrir(c.id) },
-      el('strong', {}, c.name), el('span', { class: `client-statut s-${c.status}` }, NOM_STATUT[c.status] || c.status),
-      el('small', {}, resume(c)), c.portal_token ? null : el('small', { class: 'client-coupe' }, 'lien coupé')));
+  root.replaceChildren(head, el('div', { class: `clients-split${ouvert ? ' has-open' : ''}` }, liste, fiche));
+  if (!clients.length) {
+    fiche.append(el('div', { class: 'panel empty-state' }, el('h3', {}, 'Aucun client pour le moment'),
+      el('p', {}, 'Créez la fiche d’un éditeur : son lien privé est prêt aussitôt.'),
+      el('button', { class: 'button primary', type: 'button', onclick: () => nouveau() }, 'Créer un premier client')));
   }
-  function ouvrir(id) {
-    const u = new URL(window.location.href); u.searchParams.set('client', id); window.history.replaceState(window.history.state, '', u);
+  for (const c of clients) {
+    liste.append(el('button', { type: 'button', class: `client-card${c.id === ouvert ? ' actif' : ''}`, 'aria-current': c.id === ouvert ? 'true' : null, onclick: () => ouvrir(c.id) },
+      el('span', { class: 'client-card-top' }, el('strong', {}, c.name), el('span', { class: `client-statut s-${c.status}` }, NOM_STATUT[c.status] || c.status)),
+      el('small', {}, resume(c)), c.portal_token ? null : el('small', { class: 'client-coupe' }, 'Lien coupé')));
+  }
+  function ouvrir(id, tab) {
+    const u = new URL(window.location.href); u.searchParams.set('client', id);
+    if (tab) u.searchParams.set('onglet', tab); else u.searchParams.delete('onglet');
+    window.history.replaceState(window.history.state, '', u);
     montrerClients(root, ctx);
   }
-  async function nouveau() {
-    const nom = window.prompt('Nom de la maison d’édition');
-    if (!nom || !nom.trim()) return;
-    const ins = await supabase.from('clients').insert({ name: nom.trim(), status: 'actif' }).select('id').single();
-    if (ins.error) { ctx.notify?.(`Client non créé : ${ins.error.message}`); return; }
-    ctx.notify?.('Client créé, son lien privé est prêt.');
-    ouvrir(ins.data.id);
+  function nouveau() {
+    const d = el('dialog', { class: 'modal' });
+    const nom = el('input', { type: 'text', name: 'name', required: true, maxlength: 160, placeholder: 'Ex. : Éditions du Sablier', id: 'new-client-name' });
+    const f = el('form', { method: 'dialog' }, el('h2', {}, 'Nouveau client'),
+      el('p', { class: 'muted' }, 'Le nom de la maison d’édition suffit. Son lien privé est créé aussitôt ; le reste se remplit dans sa fiche.'),
+      el('label', { for: 'new-client-name' }, 'Maison d’édition'), nom,
+      el('div', { class: 'modal-actions' }, el('button', { type: 'button', class: 'button secondary', onclick: () => d.close() }, 'Annuler'),
+        el('button', { type: 'submit', class: 'button primary' }, 'Créer le client')));
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!nom.value.trim()) return;
+      const ins = await supabase.from('clients').insert({ name: nom.value.trim(), status: 'actif' }).select('id').single();
+      if (ins.error) { ctx.notify?.(`Client non créé : ${ins.error.message}`); return; }
+      d.close(); d.remove();
+      ctx.notify?.('Client créé, son lien privé est prêt.');
+      ouvrir(ins.data.id, 'acces');
+    });
+    d.addEventListener('close', () => d.remove());
+    d.append(f); document.body.append(d); d.showModal(); nom.focus();
   }
   const c = clients.find((x) => x.id === ouvert);
-  if (c) fiche.append(ficheClient(c, ctx, () => montrerClients(root, ctx)));
+  if (c) fiche.append(ficheClient(c, { ...ctx, onglet, changerOnglet: (t) => ouvrir(c.id, t), fermer: () => { const u = new URL(window.location.href); u.searchParams.delete('client'); u.searchParams.delete('onglet'); window.history.replaceState(window.history.state, '', u); montrerClients(root, ctx); } }, () => montrerClients(root, ctx)));
+  else if (clients.length) fiche.append(el('div', { class: 'panel empty-state client-choisir' }, el('h3', {}, 'Choisissez un client'), el('p', {}, 'Sa fiche, ses livres et son lien privé s’affichent ici.')));
 }
 
 function ficheClient(c, ctx, recharger) {
@@ -132,19 +155,27 @@ function ficheClient(c, ctx, recharger) {
 
   const livres = (ctx.books || []).filter((b) => b.client_id === c.id);
   const blocLivres = el('section', { class: 'detail-panel' },
-    el('div', { class: 'outbox-heading' }, el('h3', {}, `Livres (${livres.length})`),
+    el('div', { class: 'outbox-heading' }, el('p', { class: 'muted' }, 'Les livres déposés par ce client ou pour lui. Cliquez un livre pour ouvrir sa fiche.'),
       el('button', { type: 'button', class: 'button primary', onclick: () => ctx.deposer?.(c.id) }, '＋ Déposer pour ce client')),
-    livres.length ? el('table', {}, el('thead', {}, el('tr', {}, ['LIVRE', 'DÉPOSÉ', 'GENRE', 'ÉTAT'].map((t) => el('th', {}, t)))),
+    livres.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Livre', 'Déposé', 'Genre', 'État'].map((t) => el('th', {}, t)))),
       el('tbody', {}, livres.map((b) => el('tr', { class: 'table-row', onclick: () => ctx.ouvrirLivre?.(b.id) },
         el('td', {}, el('strong', {}, b.title || b.source_filename || 'Livre')),
         el('td', {}, new Date(b.created_at).toLocaleDateString('fr-FR')),
         el('td', {}, genreLabel(b.book_kind, b.book_kind_detected)),
-        el('td', {}, ctx.etat ? ctx.etat(b) : b.status)))))
+        el('td', {}, ctx.etat ? ctx.etat(b) : b.status))))))
       : el('p', { class: 'muted' }, 'Aucun livre pour ce client. Il peut déposer depuis son lien, ou vous pouvez déposer pour lui.'));
 
+  const tab = ONGLETS_FICHE.some(([k]) => k === ctx.onglet) ? ctx.onglet : 'livres';
+  const onglets = el('div', { class: 'svc-tabs client-tabs', role: 'tablist', 'aria-label': 'Fiche du client' },
+    ONGLETS_FICHE.map(([k, l]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), class: k === tab ? 'actif' : '', onclick: () => ctx.changerOnglet?.(k) },
+      k === 'livres' ? `${l} (${livres.length})` : l)));
+  const panneau = tab === 'acces' ? [blocLien] : tab === 'fiche' ? [el('section', { class: 'detail-panel metadata-editor' }, form)] : [blocLivres];
   return el('div', { class: 'client-detail' },
-    el('h2', {}, c.name), el('p', { class: 'muted' }, resume(c)), blocLien, blocLivres,
-    el('section', { class: 'detail-panel metadata-editor' }, el('h3', {}, 'Fiche du client'), form));
+    el('div', { class: 'client-detail-head' },
+      el('button', { type: 'button', class: 'back-button client-retour', onclick: () => ctx.fermer?.() }, '← Tous les clients'),
+      el('div', { class: 'client-titre' }, el('h2', {}, c.name), el('span', { class: `client-statut s-${c.status}` }, NOM_STATUT[c.status] || c.status)),
+      el('p', { class: 'muted' }, [resume(c), c.contact_name || c.contact_email ? ` · Contact : ${[c.contact_name, c.contact_email].filter(Boolean).join(', ')}` : ''].join(''))),
+    onglets, el('div', { role: 'tabpanel', class: 'client-panneau' }, panneau));
 }
 
 // Fiche d'un livre (onglet « Le livre ») : client et genre, corrigeables.

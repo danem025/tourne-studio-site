@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5ec">
+  <meta name="theme-color" content="#f5f6f2">
   <title>Tourne Studio — production</title>
-  <link rel="stylesheet" href="styles.css?v=20261219-clients">
   <link rel="stylesheet" href="couts-suivi.css?v=20261212-1">
+  <link rel="stylesheet" href="styles.css?v=20261219-ux">
 </head>
 <body>
   <div id="login" class="login-shell" hidden>
@@ -27,50 +27,74 @@
   </div>
 
   <div id="app" class="app-shell" hidden>
-    <aside class="sidebar">
-      <a class="brand" href="?page=overview" data-view="overview" aria-label="Tourne Studio accueil"><span class="brand-mark">T</span><span>tourne<span class="brand-light"> studio</span></span></a>
-      <div class="workspace-label">PRODUCTION</div>
-      <nav aria-label="Navigation principale">
-        <a class="nav-item active" href="?page=overview" data-view="overview" title="Vue d’ensemble"><span>▦</span> Vue d’ensemble</a>
-        <a class="nav-item" href="?page=books" data-view="books" title="Livres"><span>▤</span> Livres <span class="nav-count" id="nav-book-count">0</span></a>
-        <a class="nav-item" href="?page=queue" data-view="queue" title="File de traitement"><span>◷</span> File de traitement</a>
-        <a class="nav-item" href="?page=logs" data-view="logs" title="Journal"><span>≡</span> Journal</a>
-        <a class="nav-item" href="?page=couts" data-view="couts" title="Coûts"><span>$</span> Coûts</a>
-        <a class="nav-item" href="?page=services" data-view="services" title="Services : Livre audio, Livre animé et commun : stack, coûts, chantiers"><span>◧</span> Services</a>
-        <a class="nav-item" href="?page=clients" data-view="clients" title="Clients : les éditeurs, leur lien privé et leurs livres"><span>☺</span> Clients</a>
-        <a class="nav-item" href="?page=wiki" data-view="wiki" title="Wiki : qui fait quoi"><span>?</span> Wiki</a>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-books" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16.5 4.5l4 1-3.5 14.5-4-1"/></symbol>
+      <symbol id="i-clients" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6"/></symbol>
+      <symbol id="i-queue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></symbol>
+      <symbol id="i-costs" viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+      <symbol id="i-services" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-wiki" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    </svg>
+    <aside class="sidebar" id="sidebar">
+      <div class="side-head">
+        <a class="brand" href="?page=overview" data-view="overview" aria-label="Tourne Studio, accueil"><span class="brand-mark">T</span><span>tourne<span class="brand-light"> studio</span></span></a>
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="main-nav"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
+      </div>
+      <button type="button" class="button primary side-add" data-action="new-book"><svg><use href="#i-plus"/></svg> Ajouter des livres</button>
+      <nav aria-label="Navigation principale" id="main-nav">
+        <p class="nav-group">Au quotidien</p>
+        <a class="nav-item active" href="?page=overview" data-view="overview"><svg><use href="#i-home"/></svg> Accueil <span class="nav-count alert" id="nav-todo-count" hidden></span></a>
+        <a class="nav-item" href="?page=books" data-view="books"><svg><use href="#i-books"/></svg> Livres <span class="nav-count" id="nav-book-count">0</span></a>
+        <a class="nav-item" href="?page=clients" data-view="clients"><svg><use href="#i-clients"/></svg> Clients</a>
+        <p class="nav-group">Suivi du moteur</p>
+        <a class="nav-item" href="?page=queue" data-view="queue"><svg><use href="#i-queue"/></svg> File de traitement</a>
+        <a class="nav-item" href="?page=logs" data-view="logs"><svg><use href="#i-log"/></svg> Journal</a>
+        <p class="nav-group">Pilotage</p>
+        <a class="nav-item" href="?page=couts" data-view="couts"><svg><use href="#i-costs"/></svg> Coûts</a>
+        <a class="nav-item" href="?page=services" data-view="services" title="Livre audio, Livre animé et commun : stack, coût, chantiers"><svg><use href="#i-services"/></svg> Services et chantiers</a>
+        <a class="nav-item" href="?page=wiki" data-view="wiki" title="Qui fait quoi, du PDF au livre publié"><svg><use href="#i-wiki"/></svg> Wiki</a>
       </nav>
-      <div class="sidebar-bottom"><span class="green-dot"></span> Projet isolé · Supabase Frankfurt <button id="sign-out" class="sign-out">Déconnexion</button></div>
+      <div class="sidebar-bottom"><span class="side-user"><span class="green-dot"></span><span id="user-email"></span></span><button id="sign-out" class="sign-out">Déconnexion</button></div>
     </aside>
 
     <main class="main-content">
-      <header class="topbar"><div><a class="crumb" href="?page=overview" data-view="overview">Tourne Studio</a><span class="crumb-sep">/</span><span id="current-crumb">Vue d’ensemble</span></div><div id="service-switch" class="service-switch-slot"></div><div class="profile"><span class="green-dot"></span><span id="user-email"></span></div></header>
+      <header class="topbar"><div class="crumbs"><a class="crumb" href="?page=overview" data-view="overview">Studio</a><span class="crumb-sep">/</span><span id="current-crumb">Accueil</span></div><div class="topbar-filter"><span class="topbar-label" title="Filtre tout le Studio : livres, journal, coûts, services">Afficher</span><div id="service-switch" class="service-switch-slot"></div></div></header>
       <section id="view-overview" class="view">
-        <div class="page-heading"><div><p class="eyebrow">STUDIO DE PRODUCTION</p><h1>Vue d’ensemble</h1><p class="muted">Les livres reçus, les traitements et les points à vérifier.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=couts" data-view="couts">Coûts</a> · <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
+        <div class="page-heading"><div><h1>Accueil</h1><p class="muted">Ce qui demande votre attention, puis l’activité du studio.</p></div><button class="button primary mobile-add" data-action="new-book">＋ Ajouter des livres</button></div>
+        <section class="todo" aria-labelledby="todo-title">
+          <div class="todo-head"><h2 id="todo-title">À traiter</h2><span id="todo-summary" class="muted"></span></div>
+          <ul id="todo-list" class="todo-list"></ul>
+          <p id="todo-empty" class="todo-empty" hidden>Rien à traiter : chaque livre avance seul.</p>
+        </section>
         <div class="stat-grid">
-          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon lavender">▤</span><div><span class="stat-label" id="stat-label-total">Livres reçus</span><strong id="stat-total">0</strong></div></a>
-          <a class="stat-card" href="?page=queue" data-view="queue"><span class="stat-icon blue">◷</span><div><span class="stat-label" id="stat-label-queued">En file</span><strong id="stat-queued">0</strong></div></a>
-          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon amber">⚑</span><div><span class="stat-label">À vérifier</span><strong id="stat-review">0</strong></div></a>
-          <a class="stat-card" href="?page=books" data-view="books"><span class="stat-icon mint">✓</span><div><span class="stat-label">Prêts / publiés</span><strong id="stat-done">0</strong></div></a>
+          <a class="stat-card" href="?page=books" data-view="books" data-book-filter="all"><span class="stat-label" id="stat-label-total">Livres reçus</span><strong id="stat-total">0</strong></a>
+          <a class="stat-card" href="?page=books" data-view="books" data-book-filter="encours"><span class="stat-label" id="stat-label-queued">En cours</span><strong id="stat-queued">0</strong></a>
+          <a class="stat-card warn" href="?page=books" data-view="books" data-book-filter="averifier"><span class="stat-label">À vérifier</span><strong id="stat-review">0</strong></a>
+          <a class="stat-card ok" href="?page=books" data-view="books" data-book-filter="publies"><span class="stat-label">Prêts ou publiés</span><strong id="stat-done">0</strong></a>
         </div>
         <div id="overview-services" class="svc-cards" aria-label="Par service"></div>
-        <div class="section-heading"><div><h2>Activité récente</h2><p class="muted">Chaque livre garde son propre historique.</p></div><button class="text-button" data-view="books">Tous les livres <span>→</span></button></div>
-        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>LIVRE</th><th>AJOUTÉ LE</th><th>SERVICES</th><th>ÉTAPE</th><th>ÉTAT</th></tr></thead><tbody id="recent-books"></tbody></table></div><div id="overview-empty" class="empty-state"><div class="empty-icon">▧</div><h3>Le studio est prêt</h3><p>Déposez un PDF. Le studio prépare automatiquement la fiche et le livre.</p><button class="button primary" data-action="new-book">Ajouter un premier livre</button></div></div>
-        <div class="notice"><span>ⓘ</span><div><strong>Traitement automatique</strong><p>Le PDF original reste privé. Les pages, le texte et les informations du livre sont extraits en arrière-plan; les étapes, contrôles et éventuels blocages sont consignés dans sa fiche.</p></div></div>
+        <div class="section-heading"><h2>Derniers livres</h2><a class="text-button" href="?page=books" data-view="books">Tous les livres →</a></div>
+        <div class="panel table-panel"><div class="table-wrap"><table class="recent-table"><thead><tr><th>Livre</th><th>Client</th><th>Services</th><th>État</th><th>Ajouté le</th></tr></thead><tbody id="recent-books"></tbody></table></div><div id="overview-empty" class="empty-state"><div class="empty-icon">▧</div><h3>Le studio est prêt</h3><p>Déposez un PDF : le studio prépare la fiche et le livre tout seul.</p><button class="button primary" data-action="new-book">Ajouter un premier livre</button></div></div>
       </section>
 
       <section id="view-books" class="view" hidden>
-        <div class="page-heading"><div><p class="eyebrow">CATALOGUE DE PRODUCTION</p><h1>Livres</h1><p class="muted">Une fiche par livre, avec un onglet par production : livre audio, livre animé.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=couts" data-view="couts">Coûts</a> · <a href="?page=logs" data-view="logs">Journal</a></p>
-        <p id="books-filter-note" class="muted svc-note"></p><div id="books-list" class="book-list"></div><div id="books-empty" class="panel empty-state"><div class="empty-icon">▧</div><h3>Aucun livre pour le moment</h3><p>Importez un PDF pour commencer une nouvelle production.</p><button class="button primary" data-action="new-book">Ajouter un livre</button></div>
+        <div class="page-heading"><div><h1>Livres</h1><p class="muted">Une fiche par livre, avec un onglet par production : livre audio, livre animé.</p></div><button class="button primary mobile-add" data-action="new-book">＋ Ajouter des livres</button></div>
+        <div class="toolbar">
+          <input id="books-search" type="search" placeholder="Chercher un titre ou un fichier" aria-label="Chercher un livre" autocomplete="off">
+          <select id="books-client" aria-label="Client"><option value="">Tous les clients</option></select>
+          <div id="books-chips" class="chips" role="group" aria-label="État"></div>
+        </div>
+        <p id="books-filter-note" class="muted svc-note"></p><div id="books-list" class="book-list"></div><div id="books-empty" class="panel empty-state"><div class="empty-icon">▧</div><h3 id="books-empty-title">Aucun livre pour le moment</h3><p id="books-empty-text">Importez un PDF pour commencer une nouvelle production.</p><button class="button primary" data-action="new-book">Ajouter des livres</button></div>
       </section>
 
       <section id="view-queue" class="view" hidden>
-        <div class="page-heading"><div><p class="eyebrow">TRAITEMENT DES LIVRES</p><h1>File de traitement</h1><p class="muted">Chaque livre déposé, seul ou dans un lot : en attente, en cours, en pause, publié ou échoué. Un livre échoué ne bloque pas les autres.</p></div><button class="button primary" data-action="new-book"><span>＋</span> Ajouter des livres</button></div>
+        <div class="page-heading"><div><h1>File de traitement</h1><p class="muted">Ce que fait le moteur, livre par livre : en attente, en cours, en pause, publié ou échoué. Un livre échoué ne bloque pas les autres.</p></div></div>
         <div id="queue-summary" class="queue-summary"></div>
-        <p class="page-links">Voir aussi : <a href="?page=books" data-view="books">Livres</a> · <a href="?page=logs" data-view="logs">Journal</a> · <a href="?page=couts" data-view="couts">Coûts</a></p>
-        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>LIVRE</th><th>DÉPOSÉ</th><th>LOT</th><th>STATUT</th><th>DÉTAIL</th></tr></thead><tbody id="queue-rows"></tbody></table></div><div id="queue-empty" class="empty-state"><div class="empty-icon">◷</div><h3>La file est vide</h3><p>Les prochains imports apparaîtront ici.</p></div></div>
+        <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Livre</th><th>Déposé</th><th>Lot</th><th>Statut</th><th>Détail</th></tr></thead><tbody id="queue-rows"></tbody></table></div><div id="queue-empty" class="empty-state"><div class="empty-icon">◷</div><h3>La file est vide</h3><p>Les prochains imports apparaîtront ici.</p></div></div>
         <div class="notice"><span>⚙</span><div><strong>Comment la file avance</strong><p>Trois livres sont traités en même temps, les plus anciens d’abord. Quand le crédit de voix du mois manque, les livres passent « en pause » et reprennent seuls à la remise à zéro, sans échouer. Les doublons (même PDF) sont ignorés au dépôt.</p></div></div>
       </section>
 
@@ -81,13 +105,12 @@
       <section id="view-wiki" class="view" hidden></section>
 
       <section id="view-logs" class="view" hidden>
-        <div class="page-heading"><div><p class="eyebrow">TRAÇABILITÉ</p><h1>Journal</h1><p class="muted">Étapes du moteur, alertes et événements du Studio, par service (choix en haut : Tout, Audio, Vidéo).</p></div><button id="refresh-logs" class="button secondary">Actualiser</button></div>
-        <p class="page-links">Voir aussi : <a href="?page=queue" data-view="queue">File de traitement</a> · <a href="?page=books" data-view="books">Livres</a> · <a href="?page=couts" data-view="couts">Coûts</a></p>
+        <div class="page-heading"><div><h1>Journal</h1><p class="muted">Étapes du moteur, alertes et événements du Studio, du plus récent au plus ancien.</p></div><button id="refresh-logs" class="button secondary">Actualiser</button></div>
         <div id="logs-list" class="log-list"></div><div id="logs-empty" class="panel empty-state"><div class="empty-icon">≡</div><h3>Aucun événement</h3><p>Les événements de production s’afficheront ici.</p></div>
       </section>
 
       <section id="view-book" class="view" hidden>
-        <div class="book-nav"><button id="book-back" class="back-button">← Livres</button><a class="back-button" href="?page=couts" data-view="couts">Coûts →</a><a class="back-button" href="?page=logs" data-view="logs">Journal →</a></div><div id="book-detail"></div>
+        <div class="book-nav"><button id="book-back" class="back-button">← Tous les livres</button></div><div id="book-detail"></div>
       </section>
     </main>
   </div>
@@ -107,6 +130,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261219-clients"></script>
+  <script type="module" src="app.js?v=20261219-ux"></script>
 </body>
 </html>

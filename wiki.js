@@ -117,7 +117,7 @@ export async function montrerWiki(racine, { supabase }) {
   let doc = null, erreur = null;
   try { const { data, error } = await supabase.rpc('tourne_wiki_get'); if (error) erreur = error.message || 'erreur'; else doc = data; }
   catch { erreur = 'Service injoignable'; }
-  const entete = el('div', { class: 'page-heading' }, el('div', {}, el('p', { class: 'eyebrow' }, 'DOCUMENTATION'), el('h1', {}, 'Wiki : qui fait quoi'),
+  const entete = el('div', { class: 'page-heading' }, el('div', {}, el('h1', {}, 'Wiki : qui fait quoi'),
     el('p', { class: 'muted' }, doc ? `Mis à jour automatiquement · publié le ${quand(doc.published_at)}${doc.commit ? ` · version ${doc.commit}` : ''}` : 'Tous les services de la chaîne, du PDF déposé au livre publié.')));
   if (!doc) {
     racine.replaceChildren(entete, el('div', { class: 'wiki-carte' }, el('p', {}, erreur ? `Wiki indisponible pour le moment (${erreur}).` : 'Le Wiki n’a pas encore été publié. Il apparaîtra après la prochaine fusion du moteur (ou dans l’heure).')));
