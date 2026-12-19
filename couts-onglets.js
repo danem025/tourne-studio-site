@@ -284,12 +284,11 @@ export async function montrerCoutsOnglets(racine, { supabase, service: choisi } 
   if (!ONGLETS.some(([k]) => k === actif)) actif = 'resume';
   const nav = el('div', { class: 'cs-onglets', role: 'tablist', 'aria-label': 'Sections des coûts' });
   const filtre = el('div', { class: 'cs-filtre', role: 'group', 'aria-label': 'Service' });
-  let service = (() => { try { return localStorage.getItem(MEMO + '-service'); } catch { return null; } })() || 'tout';
-  if (choisi && choisi !== 'tout') service = choisi;   // le choix global du Studio (Audio / Vidéo) l'emporte
+  let service = choisi || 'tout';   // part toujours du choix global du Studio (Tout / Audio / Vidéo) ; « Commun » se choisit ici
   if (!SERVICES.some(([k]) => k === service)) service = 'tout';
   const corps = el('div', { class: 'cs-contenu cs-onglet-corps', role: 'tabpanel' });
   const page = el('div', { class: 'cs-contenu' },
-    el('header', { class: 'cs-entete' }, el('div', {}, el('p', { class: 'cs-sur' }, 'ARGENT'), el('h1', {}, 'Coûts'), muet('Ce que vous payez, ce que vous consommez, ce que coûte chaque livre. Dollars US.'))), filtre, nav);
+    el('header', { class: 'page-heading' }, el('div', {}, el('h1', {}, 'Coûts'), el('p', { class: 'muted' }, 'Ce que vous payez, ce que vous consommez, ce que coûte chaque livre. En dollars US.'))), nav, filtre);
   racine.replaceChildren(page, corps);
   let donnees = null;
   const ctx = { supabase, recharger: async () => { donnees = null; await afficher(); } };
@@ -301,8 +300,7 @@ export async function montrerCoutsOnglets(racine, { supabase, service: choisi } 
       return b;
     }));
     corps.setAttribute('aria-labelledby', `cs-onglet-${actif}`);
-    try { localStorage.setItem(MEMO + '-service', service); } catch { /* navigation privée */ }
-    filtre.replaceChildren(el('span', { class: 'cs-muet' }, 'Service :'), ...SERVICES.map(([k, n]) => {
+    filtre.replaceChildren(el('span', { class: 'cs-muet' }, 'Service'), ...SERVICES.map(([k, n]) => {
       const b = el('button', { type: 'button', class: 'cs-bouton cs-puce', 'aria-pressed': String(k === service) }, n);
       b.addEventListener('click', () => { service = k; afficher(); });
       return b;

@@ -4,7 +4,7 @@
 // Sources : tourne_wiki_get (registre des services, modèles, étapes, fiches docs/projects) et tourne_spend_overview.
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { fiche, listePR, filtrer as filtrerProjets } from './projets.js?v=20261212-2';
-import { comparer, carteComparaison } from './couts-onglets.js?v=20261212-4';
+import { comparer } from './couts-onglets.js?v=20261212-4';
 import { el, SERVICES } from './service.js?v=20261212-1';
 
 export const BLOCS = [
@@ -61,9 +61,9 @@ export async function montrerServices(racine, { supabase, service = 'tout' }) {
     supabase.rpc('tourne_spend_overview').then((r) => (r.error ? null : r.data), () => null),
   ]);
   const proj = w?.projects; const facts = w?.facts || {};
-  const entete = el('div', { class: 'page-heading' }, el('div', {}, el('p', { class: 'eyebrow' }, 'BACK OFFICE'), el('h1', {}, 'Services'),
-    el('p', { class: 'muted' }, 'Livre audio, Livre animé et ce qui est commun : à quoi sert chaque service, avec quoi il tourne, ce qu’il coûte, et ses chantiers.'
-      + (w?.published_at ? ` Publié le ${quand(w.published_at)}.` : ''))));
+  const entete = el('div', { class: 'page-heading' }, el('div', {}, el('h1', {}, 'Services et chantiers'),
+    el('p', { class: 'muted' }, 'À quoi sert chaque service (Livre audio, Livre animé, Commun), avec quoi il tourne, ce qu’il coûte et ses chantiers en cours.'
+      + (w?.published_at ? ` Mis à jour le ${quand(w.published_at)}.` : ''))));
   if (!w) { racine.replaceChildren(entete, el('div', { class: 'wiki-carte' }, el('p', {}, 'Services indisponibles pour le moment.'))); return; }
   const cout = c ? comparer(c) : null;
   let voirTermines = false;
@@ -78,7 +78,10 @@ export async function montrerServices(racine, { supabase, service = 'tout' }) {
   const seules = proj?.prs_sans_projet || [];
   const orphelines = seules.length ? el('details', { class: 'wiki-carte projet-orphelines' },
     el('summary', {}, `${seules.length} PR récente${seules.length > 1 ? 's' : ''} sans chantier`), listePR(seules, seules.length)) : null;
-  racine.replaceChildren(...[entete, ...alertes, c ? el('div', { class: 'cs-page svc-comparaison' }, carteComparaison(c, service)) : null, bascule, zone, orphelines].filter(Boolean));
+  const sommaire = el('nav', { class: 'chips svc-sommaire', 'aria-label': 'Aller à' }, blocsAffiches(service).map((b) => el('a', { class: 'chip', href: `#service-${b.id}`,
+    onclick: (ev) => { ev.preventDefault(); racine.querySelector(`#service-${b.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, `${b.icone} ${b.nom}`)),
+    c ? el('a', { class: 'chip', href: '?page=couts', 'data-view': 'couts' }, 'Comparer les coûts →') : null);
+  racine.replaceChildren(...[entete, ...alertes, sommaire, bascule, zone, orphelines].filter(Boolean));
   if (service !== 'tout') racine.querySelector(`#service-${service}`)?.scrollIntoView?.({ block: 'start' });
 }
 
