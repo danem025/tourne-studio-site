@@ -18,3 +18,8 @@ pas d'identifiant : elle parle à la base en anonyme, seulement par les RPC `por
 dépose ses PDF ou un ZIP, choisit le service (audio, ou audio + vidéo et son type), les options audio et le genre, puis suit
 ses livres et corrige leur genre. Les choix et leurs explications sont dans `offres.js`, partagé avec la fenêtre
 « Ajouter des livres » du Studio. Base : migration `20261219180000_client_spaces.sql` du moteur.
+
+Marque blanche : la fiche client a un bloc « Marque de l’éditeur » (`blocMarque` dans `clients.js` : logo dans le seau public
+`tourne-brands`, nom affiché, deux couleurs). La page du client (`client.html`) et le lecteur public `ecoute/` (pour un livre
+de cet éditeur, ouvert avec `?book=`) prennent son logo et ses couleurs ; la bibliothèque n'y montre alors que ses livres
+(RPC `public_book_brand`). Base : migration `20261219190000_client_branding.sql` du moteur.

@@ -25,12 +25,20 @@
     .portal-results{margin:10px 0 0;padding-left:20px;display:grid;gap:3px;font-size:12px}
     .portal-results li{display:flex;justify-content:space-between;gap:10px}.portal-results em{font-style:normal;color:#8b979c}
     .portal-results .is-queued em{color:#41834a}.portal-results .is-error em{color:#b94f4f}.portal-results .is-running em{color:#9a7625}
+    .portal-logo{max-height:56px;max-width:200px;object-fit:contain}
+    body.marque .portal-head h1{color:var(--ink)}
+    body.marque .primary{background:var(--marque-accent,#4d9d54);box-shadow:0 3px 0 var(--marque-accent-ombre,#397e42)}
+    body.marque .detail-panel{border-top:3px solid var(--ink)}
+    body.marque .upload-drop:hover,body.marque .upload-drop.drag-over{border-color:var(--marque-accent,#62a765)}
+    body.marque .eyebrow,body.marque .upload-icon{color:var(--marque-accent,#4d9d54)}
+    body.marque .upload-drop{border-color:color-mix(in srgb,var(--ink) 30%,#fff)}
+    .portal-foot{margin-top:26px;text-align:center;font-size:11px;color:#9aa5a3}
     @media(max-width:640px){.pbook{grid-template-columns:1fr}.pbook-state{justify-items:start}}
   </style>
 </head>
 <body>
   <main class="portal">
-    <header class="portal-head"><span class="brand-mark">T</span><div><p class="eyebrow">ESPACE PRIVÉ · TOURNE</p><h1 id="client-name">Votre espace</h1></div></header>
+    <header class="portal-head"><span class="brand-mark" id="portal-mark">T</span><div><p class="eyebrow" id="portal-eyebrow">ESPACE PRIVÉ · TOURNE</p><h1 id="client-name">Votre espace</h1></div></header>
     <p id="portal-error" class="panel empty-state" hidden></p>
     <div id="portal-main" class="portal-grid" hidden>
       <section class="detail-panel">
@@ -51,12 +59,13 @@
         <p id="books-empty" class="muted" hidden>Aucun livre pour le moment.</p>
       </section>
     </div>
+    <p class="portal-foot">Propulsé par Tourne</p>
   </main>
   <div id="toast" class="toast" role="status"></div>
   <script src="config.js"></script>
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-    import { demarrer } from './client.js?v=20261219-1';
+    import { demarrer } from './client.js?v=20261219-2';
     const token = new URLSearchParams(location.search).get('k') || '';
     demarrer({ createClient, config: window.TOURNE_STUDIO_CONFIG || {}, root: document, token });
   </script>

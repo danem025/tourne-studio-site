@@ -44,4 +44,11 @@ assert.equal(p.etat({ state: 'running', step: 'narrate' }).detail, 'enregistreme
 assert.equal(p.etat({ state: 'ready' }).label, 'Prêt');
 assert.match(p.messageErreur('portal_link_invalid'), /plus valable/);
 assert.match(p.messageErreur('boom'), /redéposez/);
+// Marque blanche : logo refusé s'il n'est pas une image légère ; ombre des boutons calculée.
+assert.equal(c.logoRefuse({ type: 'image/png', size: 1000 }), '');
+assert.match(c.logoRefuse({ type: 'image/svg+xml', size: 1000 }), /PNG/);
+assert.match(c.logoRefuse({ type: 'image/webp', size: 2 * 1024 * 1024 }), /1 Mo/);
+assert.match(c.logoRefuse(null), /image/);
+assert.equal(p.assombrir('#ffffff', 0.5), '#808080');
+assert.equal(p.assombrir('rouge'), '');
 console.log('clients : ok');

@@ -44,14 +44,16 @@ ol.tracks li button .d{color:var(--soft);font-variant-numeric:tabular-nums;font-
 ol.tracks li.on button{color:var(--accent);font-weight:650}
 .hidden{display:none!important}
 .msg{color:var(--soft);padding:30px 0}
+.brand-logo{max-height:40px;max-width:180px;object-fit:contain;display:block}
+.powered{margin-top:28px;text-align:center;font-size:.72rem;color:var(--soft)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><span class="brand">TOURNE</span><span class="tag">Écouter</span></header>
+  <header class="top"><span class="brand" id="brand">TOURNE</span><span class="tag">Écouter</span></header>
 
   <section id="library">
-    <h1>Juste écouter, d’un bout à l’autre.</h1>
+    <h1 id="libTitle">Juste écouter, d’un bout à l’autre.</h1>
     <div id="books" class="grid"><p class="msg">Chargement de la bibliothèque…</p></div>
   </section>
 
@@ -76,6 +78,7 @@ ol.tracks li.on button{color:var(--accent);font-weight:650}
 <audio id="voice" preload="auto"></audio>
 <audio id="bed" preload="auto" loop></audio>
 
+<script src="../config.js"></script>
 <script>
 // Mode « Écouter » : le livre se joue d'un bout à l'autre, comme un album, sans tourner les pages.
 // Lit le flux public de l'app (catalog-additions.json). La musique continue est optionnelle,
@@ -87,6 +90,28 @@ const params=new URLSearchParams(location.search);
 let catalog=[], item=null, tracks=[], idx=0, playing=false, gapTimer=null, offsets=[], totalSec=0, musicBase=0.18, started=false;
 // Gabarit de mixage unique (engine/mix_template.json, copie publique) : mêmes réglages que le moteur.
 const STORE='https://zaytrxlbskhmeijtmbkl.supabase.co/storage/v1/object/public/tourne-reader-public/';
+// Marque blanche : un livre d'éditeur client s'affiche à ses couleurs, avec son logo, et la bibliothèque ne montre que
+// ses livres (RPC public_book_brand, rôle anon). Sans réponse ou sans client : page Tourne habituelle.
+const CFG=window.TOURNE_STUDIO_CONFIG||{};
+let BRAND=null;
+async function loadBrand(id){
+  if(!id||!CFG.url||!CFG.publishableKey)return null;
+  try{
+    const r=await fetch(CFG.url.replace(/\/$/,'')+'/rest/v1/rpc/public_book_brand',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.publishableKey},body:JSON.stringify({p_book:id})});
+    if(!r.ok)return null; const d=await r.json(); return d&&d.brand?d:null;
+  }catch{return null}
+}
+function applyBrand(d){
+  const b=d.brand||{}, hex=/^#[0-9a-f]{6}$/i;
+  if(hex.test(b.color||''))document.documentElement.style.setProperty('--ink',b.color);
+  if(hex.test(b.accent||''))document.documentElement.style.setProperty('--accent',b.accent);
+  const slot=$('#brand');
+  if(b.logo_url){const img=document.createElement('img');img.src=b.logo_url;img.alt=b.name||'';img.className='brand-logo';slot.replaceWith(img);}
+  else slot.textContent=(b.name||'').toUpperCase();
+  if(b.name){$('#libTitle').textContent=`Les livres de ${b.name}`;document.title=`${b.name} · Écouter`;}
+  const ids=new Set(d.books||[]); if(ids.size)catalog=catalog.filter(it=>ids.has(it.book.id));
+  const foot=document.createElement('p');foot.className='powered';foot.textContent='Propulsé par Tourne';$('.wrap').append(foot);
+}
 let MIX={intro_db:-8,under_voice_db:-22,outro_db:-8,lead_seconds:5,tail_seconds:7,duck_seconds:1.5,rise_seconds:2.5,fade_in_seconds:2,fade_out_seconds:4,gap_between_pages_seconds:0.7,default_path:'ecoute/musique/lib/mystere.mp3'};
 const db=x=>Math.pow(10,x/20);
 
@@ -113,7 +138,7 @@ function renderLibrary(){
     return `<button class="book" onclick="openBook('${esc(b.id)}')"><img src="${esc(b.cover_url)}" alt="" loading="lazy"><span>${esc(b.title)}</span><small>${min} min${it.music?.url?' · ♪':''}</small></button>`}).join('')||'<p class="msg">Aucun livre.</p>';
 }
 
-function goLibrary(){pause();bed.pause();history.replaceState({},'',location.pathname);$('#player').classList.add('hidden');$('#library').classList.remove('hidden');window.scrollTo(0,0)}
+function goLibrary(){pause();bed.pause();if(!BRAND)history.replaceState({},'',location.pathname);$('#player').classList.add('hidden');$('#library').classList.remove('hidden');window.scrollTo(0,0)}
 
 function openBook(id){
   item=catalog.find(x=>x.book.id===id); if(!item) return goLibrary();
@@ -140,7 +165,7 @@ function load(i,autoplay){
   $('#now').textContent=tracks.length?`Piste ${idx+1} sur ${tracks.length}`:'Aucun son pour ce livre';
   document.querySelectorAll('#tracks li').forEach((li,k)=>li.classList.toggle('on',k===idx));
   if(tracks[idx+1]){const pre=new Audio();pre.preload='auto';pre.src=tracks[idx+1].src}
-  if('mediaSession' in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:item.book.title,artist:item.book.authors?.text||'Tourne',album:t.label,artwork:[{src:item.book.cover_url,sizes:'512x512'}]});
+  if('mediaSession' in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:item.book.title,artist:item.book.authors?.text||BRAND?.brand?.name||'Tourne',album:t.label,artwork:[{src:item.book.cover_url,sizes:'512x512'}]});
   if(autoplay) play();
 }
 
@@ -207,8 +232,12 @@ function setupMediaSession(){
 fetch(STORE+'ecoute/mix-template.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(t=>{if(t?.music)MIX={...MIX,...t.music}}).catch(()=>{})
 .then(()=>fetch(FEED+'?v='+Date.now(),{cache:'no-store'})).then(r=>r.json()).then(feed=>{
   catalog=(feed.catalog||[]).filter(it=>it?.book?.id&&Array.isArray(it.reader_pages));
-  renderLibrary();
-  const id=params.get('book'); if(id&&catalog.some(x=>x.book.id===id)) openBook(id);
+  const id=params.get('book');
+  return (id&&catalog.some(x=>x.book.id===id)?loadBrand(id):Promise.resolve(null)).then(d=>{
+    if(d){BRAND=d;applyBrand(d);}
+    renderLibrary();
+    if(id&&catalog.some(x=>x.book.id===id)) openBook(id);
+  });
 }).catch(()=>{$('#books').innerHTML='<p class="msg">Impossible de charger la bibliothèque. Vérifie ta connexion puis réessaie.</p>'});
 </script>
 </body>

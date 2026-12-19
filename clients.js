@@ -143,7 +143,7 @@ function ficheClient(c, ctx, recharger) {
       : el('p', { class: 'muted' }, 'Aucun livre pour ce client. Il peut déposer depuis son lien, ou vous pouvez déposer pour lui.'));
 
   return el('div', { class: 'client-detail' },
-    el('h2', {}, c.name), el('p', { class: 'muted' }, resume(c)), blocLien, blocLivres,
+    el('h2', {}, c.name), el('p', { class: 'muted' }, resume(c)), blocLien, blocMarque(c, { supabase, notify, recharger }), blocLivres,
     el('section', { class: 'detail-panel metadata-editor' }, el('h3', {}, 'Fiche du client'), form));
 }
 
@@ -164,4 +164,58 @@ export function panneauClientLivre(book, clients, { supabase, notify, apres }) {
   });
   return el('section', { class: 'detail-panel metadata-editor' }, el('h3', {}, 'Client et genre'),
     el('p', { class: 'muted' }, `Genre actuel : ${genreLabel(book.book_kind, book.book_kind_detected)}.`), form);
+}
+
+// Marque blanche : logo et couleurs de l'éditeur, montrés sur sa page privée et dans le lecteur public « Écouter »
+// pour ses livres. Logo dans le seau public tourne-brands (PNG, JPEG ou WebP, 1 Mo au plus) ; la base nettoie
+// clients.brand (couleurs #rrggbb, logo de ce seau seulement). Bloc autonome : ctx = { supabase, notify, recharger }.
+export const LOGO_MAX = 1024 * 1024;
+export const LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+export function logoRefuse(file) {
+  if (!file) return 'Choisissez une image.';
+  if (!LOGO_TYPES[file.type]) return 'Logo en PNG, JPEG ou WebP.';
+  if (file.size > LOGO_MAX) return 'Logo trop lourd (1 Mo au plus).';
+  return '';
+}
+export function blocMarque(c, { supabase, notify, recharger }) {
+  const b = c.brand || {};
+  let logo = b.logo_url || '';
+  const apercu = el('div', { class: 'marque-apercu' });
+  const nom = el('input', { name: 'display_name', type: 'text', maxlength: 80, value: b.display_name || '', placeholder: c.name });
+  const couleur = el('input', { name: 'color', type: 'color', value: b.color || '#1b2e40' });
+  const accent = el('input', { name: 'accent', type: 'color', value: b.accent || '#4d9d54' });
+  const fichier = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const dessiner = () => {
+    apercu.style.setProperty('--marque', couleur.value); apercu.style.setProperty('--marque-accent', accent.value);
+    apercu.replaceChildren(logo ? el('img', { src: logo, alt: '' }) : el('span', { class: 'marque-sans' }, 'Pas de logo'),
+      el('strong', {}, nom.value.trim() || c.name), el('span', { class: 'marque-bouton' }, 'Envoyer'));
+  };
+  [nom, couleur, accent].forEach((x) => x.addEventListener('input', dessiner));
+  fichier.addEventListener('change', async () => {
+    const f = fichier.files?.[0]; const refus = logoRefuse(f);
+    if (refus) { notify?.(refus); fichier.value = ''; return; }
+    const path = `${c.id}/logo-${Date.now()}.${LOGO_TYPES[f.type]}`;
+    const up = await supabase.storage.from('tourne-brands').upload(path, f, { contentType: f.type, upsert: false, cacheControl: '31536000' });
+    if (up.error) { notify?.(`Logo non envoyé : ${up.error.message}`); return; }
+    logo = supabase.storage.from('tourne-brands').getPublicUrl(path).data.publicUrl; dessiner();
+    notify?.('Logo prêt : enregistrez la marque.');
+  });
+  const enregistrer = async (sans) => {
+    const brand = sans ? {} : { display_name: nom.value.trim() || null, logo_url: logo || null, color: couleur.value, accent: accent.value };
+    const r = await supabase.from('clients').update({ brand }).eq('id', c.id);
+    if (r.error) { notify?.(`Marque non enregistrée : ${r.error.message}`); return; }
+    notify?.(sans ? 'Marque retirée : page aux couleurs de Tourne.' : 'Marque enregistrée.'); recharger?.();
+  };
+  dessiner();
+  return el('section', { class: 'detail-panel metadata-editor' }, el('h3', {}, 'Marque de l’éditeur'),
+    el('p', { class: 'muted' }, 'Son logo et ses couleurs remplacent ceux de Tourne sur sa page privée et dans le lecteur « Écouter » de ses livres publiés.'),
+    apercu,
+    el('div', { class: 'metadata-fields' },
+      champ('Logo (PNG, JPEG ou WebP, 1 Mo au plus)', fichier),
+      champ('Nom affiché', nom, 'Par défaut, le nom du client.'),
+      champ('Couleur principale', couleur, 'Titres et bandeau.'),
+      champ('Couleur des boutons', accent)),
+    el('div', { class: 'metadata-actions' },
+      Object.keys(b).length ? el('button', { type: 'button', class: 'button secondary', onclick: () => enregistrer(true) }, 'Retirer la marque') : null,
+      el('button', { type: 'button', class: 'button primary', onclick: () => enregistrer(false) }, 'Enregistrer la marque')));
 }

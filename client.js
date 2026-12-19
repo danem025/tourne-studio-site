@@ -43,6 +43,28 @@ function el(tag, attrs = {}, ...kids) {
   return n;
 }
 
+// Marque blanche : logo, nom et couleurs de l'éditeur à la place de Tourne (clients.brand, nettoyé par la base).
+export function assombrir(hex, f = 0.78) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
+  const n = parseInt(m[1], 16);
+  return '#' + [16, 8, 0].map((s) => Math.round(((n >> s) & 255) * f).toString(16).padStart(2, '0')).join('');
+}
+export function appliquerMarque(doc, brand = {}) {
+  const b = brand || {};
+  const marque = !!(b.logo_url || b.color || b.accent || b.display_name);
+  const root = doc.documentElement;
+  if (b.color) root.style.setProperty('--ink', b.color);
+  if (b.accent) { root.style.setProperty('--marque-accent', b.accent); root.style.setProperty('--marque-accent-ombre', assombrir(b.accent)); }
+  doc.body?.classList.toggle('marque', marque);
+  const mark = doc.querySelector('#portal-mark');
+  if (mark) {
+    if (b.logo_url) { const img = doc.createElement('img'); img.src = b.logo_url; img.alt = b.name || ''; img.className = 'portal-logo'; mark.replaceWith(img); }
+  }
+  const eyebrow = doc.querySelector('#portal-eyebrow'); if (eyebrow) eyebrow.textContent = marque ? 'ESPACE PRIVÉ' : 'ESPACE PRIVÉ · TOURNE';
+  if (b.name) doc.title = `${b.name} · Votre espace`;
+  return marque;
+}
+
 async function sha256(file) {
   const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -59,7 +81,8 @@ export async function demarrer({ createClient, config, root, token }) {
     const r = await sb.rpc('portal_get', { p_token: token });
     if (r.error) { $('#portal-main').hidden = true; $('#portal-error').hidden = false; $('#portal-error').textContent = messageErreur(r.error.message); return false; }
     data = r.data; $('#portal-error').hidden = true; $('#portal-main').hidden = false;
-    $('#client-name').textContent = data.client.name;
+    $('#client-name').textContent = data.client.brand?.name || data.client.name;
+    appliquerMarque(document, data.client.brand);
     $('#private-note').textContent = data.client.private
       ? 'Vos livres restent privés : ils ne sont publiés nulle part sans votre accord.' : 'Vos livres sont aussi publiés dans l’app Tourne.';
     if (!$('#offer-slot').firstChild) $('#offer-slot').append(champsOffre(data.client.defaults || {}));
