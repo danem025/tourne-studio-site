@@ -246,8 +246,7 @@ body[data-service=audio] .svc-switch button.actif{background:#2d6b35}body[data-s
 .client-champ input[type=email]{width:100%;height:39px;border:1px solid #dce4df;border-radius:9px;padding:0 11px;color:#23394a;font:inherit}
 a.button{text-decoration:none}
 
-/* ====================================================================================================
-   Refonte UX (2026-12-19) : une seule échelle de texte lisible (rien sous 12 px), navigation regroupée,
+/* =============================================================================================   Refonte UX (2026-12-19) : une seule échelle de texte lisible (rien sous 12 px), navigation regroupée,
    Accueil « À traiter », filtres des Livres, Clients liste + fiche, Coûts / Services / Wiki au même style.
    Ces règles viennent en dernier et l'emportent sur les anciennes.
    ==================================================================================================== */
@@ -512,3 +511,10 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
   .sidebar.open .nav-item{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;font-size:15px}
   .sidebar.open .nav-count{margin-left:auto}
 }
+=======
+.marque-apercu{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:6px 0 14px;border-top:4px solid var(--marque,#1b2e40)}
+.marque-apercu img{max-height:44px;max-width:160px;object-fit:contain}.marque-apercu strong{color:var(--marque,#1b2e40);font-size:16px;flex:1}
+.marque-sans{font-size:11px;color:#9aa5a3;border:1px dashed #cfd8d3;border-radius:8px;padding:10px}
+.marque-bouton{background:var(--marque-accent,#4d9d54);color:#fff;border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700}
+.client-champ input[type=color]{width:64px;height:36px;border:1px solid #dce4df;border-radius:8px;padding:2px;background:#fff}
+.marque-sans{font-size:13px}

@@ -25,3 +25,8 @@ du menu, menu repliable sur téléphone. L'Accueil commence par « À traiter »
 une recherche et des filtres (état, client) ; Clients = liste à gauche, fiche à onglets à droite (`?client=…&onglet=…`).
 Les styles de la refonte sont à la fin de `styles.css`, chargé après `couts-suivi.css` pour l'emporter. Rien en dessous de
 12 px. Aucune donnée ni RPC nouveaux.
+
+Marque blanche : la fiche client a un bloc « Marque de l’éditeur » (`blocMarque` dans `clients.js` : logo dans le seau public
+`tourne-brands`, nom affiché, deux couleurs). La page du client (`client.html`) et le lecteur public `ecoute/` (pour un livre
+de cet éditeur, ouvert avec `?book=`) prennent son logo et ses couleurs ; la bibliothèque n'y montre alors que ses livres
+(RPC `public_book_brand`). Base : migration `20261219190000_client_branding.sql` du moteur.
