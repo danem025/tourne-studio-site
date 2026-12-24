@@ -182,10 +182,10 @@ export async function montrerProduction(racine, { supabase, bookId, service, pro
     el('section', { class: 'detail-panel' }, el('h3', {}, 'Coût par fournisseur'),
       (d.by_provider || []).length ? (d.by_provider || []).map((x) => kv(x.provider, `${usd(x.usd, 3)} · ${x.calls} appel(s)`)) : el('p', { class: 'muted' }, 'Aucun appel payant pour ce service.')),
     el('section', { class: 'detail-panel' }, el('h3', {}, 'Journal de la production'),
-      [...(d.alerts || []).map((a) => ({ at: a.created_at, t: `Alerte ${a.code} · ${a.message}`, n: 'error' })),
+      el('div', { class: 'journal-defile', tabindex: '0', role: 'region', 'aria-label': 'Journal de la production' }, [...(d.alerts || []).map((a) => ({ at: a.created_at, t: `Alerte ${a.code} · ${a.message}`, n: 'error' })),
         ...(d.steps || []).map((x) => ({ at: x.started_at, t: `${x.step} · ${ETAPE[x.status] || x.status}${x.error_code ? ' · ' + x.error_code : ''}${x.duration_ms ? ` · ${Math.round(x.duration_ms / 1000)} s` : ''}`, n: x.status === 'failed' ? 'error' : 'info' })),
         ...(d.calls || []).map((c) => ({ at: c.created_at, t: `${c.provider} ${c.model} (${c.step}) · ${c.state}${c.cost_usd != null ? ' · ' + usd(c.cost_usd, 3) : ''}`, n: 'info' }))]
         .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 80)
         .map((x) => el('div', { class: 'step-row' }, el('span', { class: 'step-num' }, x.n === 'error' ? '!' : '·'), el('div', {}, el('div', { class: 'step-title' }, x.t), el('div', { class: 'step-desc' }, quand(x.at)))))
-        .concat(!(d.steps || []).length && !(d.calls || []).length && !(d.alerts || []).length ? [el('p', { class: 'muted' }, 'Rien pour le moment.')] : []))));
+        .concat(!(d.steps || []).length && !(d.calls || []).length && !(d.alerts || []).length ? [el('p', { class: 'muted' }, 'Rien pour le moment.')] : [])))));
 }
