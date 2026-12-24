@@ -514,7 +514,6 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
   .sidebar.open .nav-item{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;font-size:15px}
   .sidebar.open .nav-count{margin-left:auto}
 }
-=======
 .marque-apercu{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:6px 0 14px;border-top:4px solid var(--marque,#1b2e40)}
 .marque-apercu img{max-height:44px;max-width:160px;object-fit:contain}.marque-apercu strong{color:var(--marque,#1b2e40);font-size:16px;flex:1}
 .marque-sans{font-size:11px;color:#9aa5a3;border:1px dashed #cfd8d3;border-radius:8px;padding:10px}
