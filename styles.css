@@ -382,6 +382,9 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
 .step-title{font-size:14px}.step-desc{font-size:12px}.step-status{font-size:12px}.step-num{font-size:12px}
 .field-note{font-size:13px}.detail-warning{font-size:13px}
 .svc-tabs button{font-size:14px}
+/* Journal de la production : hauteur bornée, défilement dans le panneau */
+.journal-defile{max-height:min(360px,60vh);overflow-y:auto;scrollbar-width:thin;margin-right:-8px;padding-right:8px}
+.journal-defile:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px;border-radius:6px}
 
 /* Fenêtres */
 .modal{width:min(560px,calc(100% - 24px))}

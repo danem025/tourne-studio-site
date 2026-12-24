@@ -3,7 +3,7 @@
 // Aucune clé de fournisseur ici : les relevés (minutes GitHub, crédit ElevenLabs) sont faits chaque heure par le moteur.
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { montrerCouts } from './couts-suivi.js?v=20261212-1';
-import { repartirCommun } from './service.js?v=20261212-1';
+import { repartirCommun } from './service.js?v=20261224-1';
 
 const ONGLETS = [['resume', 'Résumé'], ['abonnements', 'Abonnements'], ['verse', 'Argent versé'], ['livres', 'Coûts par livre'], ['suivi', 'Suivi détaillé']];
 const TYPES = { abonnement: 'Abonnement', recharge: 'Recharge de crédit', depassement: 'Dépassement', autre: 'Autre' };

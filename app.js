@@ -17,7 +17,7 @@ import { MAX_PDF_BYTES, batchEstimate, collectBooks, runPool } from './batch-int
 import { champsOffre, lireOffre } from './offres.js?v=20261219-1';
 import { montrerClients, panneauClientLivre } from './clients.js?v=20261219-ux';
 import { aTraiter, raisonEchec, FILTRES, filtrerLivres, compterCategories } from './accueil.js?v=20261219-ux';
-import { SERVICES, lireService, parLivre, garderLivre, compter, badgesLivre, selecteur, montrerJournal, montrerProduction, servicesDuLivre } from './service.js?v=20261212-1';
+import { SERVICES, lireService, parLivre, garderLivre, compter, badgesLivre, selecteur, montrerJournal, montrerProduction, servicesDuLivre } from './service.js?v=20261224-1';
 
 const CONFIG = window.TOURNE_STUDIO_CONFIG || {};
 const STAGES = [
@@ -1068,12 +1068,12 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   $$('.nav-item').forEach(n=>{const on=n.dataset.view===view;n.classList.toggle('active',on);if(on)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
   $('#current-crumb').textContent=({overview:'Accueil',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',services:'Services et chantiers',clients:'Clients',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
   if(view!=='book')activeBookId=null;
-  if(view==='services')import('./services.js?v=20261212-1').then(m=>m.montrerServices($('#view-services'),{supabase,service})).catch(()=>{$('#view-services').textContent='Services indisponibles pour le moment.';});
+  if(view==='services')import('./services.js?v=20261224-1').then(m=>m.montrerServices($('#view-services'),{supabase,service})).catch(()=>{$('#view-services').textContent='Services indisponibles pour le moment.';});
   if(view==='logs')renderLogs();
   if(view==='clients')montrerClients($('#view-clients'),{supabase,books,notify,etat:b=>stageFor(b.status),ouvrirLivre:id=>{showView('book',{bookId:id});renderBookDetail(id);},deposer:id=>openUpload(id)});
   if(view!=='clients'&&new URL(window.location.href).searchParams.has('client')){const u=new URL(window.location.href);u.searchParams.delete('client');u.searchParams.delete('onglet');window.history.replaceState(window.history.state,'',u);}
   if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
-  if(view==='couts')import('./couts-onglets.js?v=20261212-4').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
+  if(view==='couts')import('./couts-onglets.js?v=20261224-1').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});
 }
