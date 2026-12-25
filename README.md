@@ -1,6 +1,6 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres), `node tests/lecture.test.mjs` (app d'écoute).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
@@ -30,3 +30,9 @@ Marque blanche : la fiche client a un bloc « Marque de l’éditeur » (`blocMa
 `tourne-brands`, nom affiché, deux couleurs). La page du client (`client.html`) et le lecteur public `ecoute/` (pour un livre
 de cet éditeur, ouvert avec `?book=`) prennent son logo et ses couleurs ; la bibliothèque n'y montre alors que ses livres
 (RPC `public_book_brand`). Base : migration `20261219190000_client_branding.sql` du moteur.
+
+App d'écoute (`lecture/`, https://danem025.github.io/tourne-studio-site/lecture/) : l'app installée sur le téléphone de Dany,
+reprise de l'ancien site ChatGPT le 2026-12-25. Site statique sans serveur : `catalog.json` contient 3 livres intégrés, les
+autres viennent du flux public `catalog-additions.json`. Après tout changement, lancer `node lecture/preparer.mjs` : il met
+la version à jour, sinon les téléphones gardent l'ancienne app en mémoire. Pour changer le nom affiché :
+`node lecture/preparer.mjs "Nouveau nom"`. Les images et sons des 3 livres ne se modifient pas ici.

@@ -1,0 +1,19 @@
+{
+  "name": "Tourne — histoires audio",
+  "short_name": "Tourne",
+  "lang": "fr",
+  "start_url": "./?v=02e131788bc3",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f2",
+  "theme_color": "#f7f7f2",
+  "description": "Écouter les histoires avec le livre papier.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
