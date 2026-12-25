@@ -1,4 +1,4 @@
-const SHELL_VERSION='02e131788bc3';
+const SHELL_VERSION='577f841e54bb';
 const CACHE='tourne-app-shell-'+SHELL_VERSION;
 const APP_ENTRY=new URL('./?v='+SHELL_VERSION,self.registration.scope).href;
 async function cleanRedirect(response) {

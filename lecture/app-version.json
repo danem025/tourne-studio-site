@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "app_name": "Tourne",
-  "ui_version": "02e131788bc3",
-  "ui_sha256": "02e131788bc3392811ab3692c88bcef45e0733d1539b7ec5b58d0a7eb234c3a5",
+  "app_name": "Hibook",
+  "ui_version": "577f841e54bb",
+  "ui_sha256": "577f841e54bb94b21f871da43f38c68c9276f1d6c10feb7e9e7a749431f5a6bc",
   "catalog_sha256": "9dbe3e4783daad31be1ff0b227d34ddf449a5780552aa3b4d895db7aa9336198"
 }
