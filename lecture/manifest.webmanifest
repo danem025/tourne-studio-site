@@ -1,8 +1,8 @@
 {
-  "name": "Tourne — histoires audio",
-  "short_name": "Tourne",
+  "name": "Hibook — histoires audio",
+  "short_name": "Hibook",
   "lang": "fr",
-  "start_url": "./?v=02e131788bc3",
+  "start_url": "./?v=577f841e54bb",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f7f2",
