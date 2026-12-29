@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f6f2">
   <title>Tourne Studio — production</title>
   <link rel="stylesheet" href="couts-suivi.css?v=20261212-1">
-  <link rel="stylesheet" href="styles.css?v=20261224-2">
+  <link rel="stylesheet" href="styles.css?v=20261229-1">
 </head>
 <body>
   <div id="login" class="login-shell" hidden>
@@ -35,6 +35,7 @@
       <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></symbol>
       <symbol id="i-costs" viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
       <symbol id="i-services" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-effets" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5z"/></symbol>
       <symbol id="i-wiki" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -56,6 +57,7 @@
         <p class="nav-group">Pilotage</p>
         <a class="nav-item" href="?page=couts" data-view="couts"><svg><use href="#i-costs"/></svg> Coûts</a>
         <a class="nav-item" href="?page=services" data-view="services" title="Livre audio, Livre animé et commun : stack, coût, chantiers"><svg><use href="#i-services"/></svg> Services et chantiers</a>
+        <a class="nav-item" href="?page=effets" data-view="effets" title="Bibliothèque d’effets du Livre animé, avec un aperçu animé de chacun"><svg><use href="#i-effets"/></svg> Effets</a>
         <a class="nav-item" href="?page=wiki" data-view="wiki" title="Qui fait quoi, du PDF au livre publié"><svg><use href="#i-wiki"/></svg> Wiki</a>
       </nav>
       <div class="sidebar-bottom"><span class="side-user"><span class="green-dot"></span><span id="user-email"></span></span><button id="sign-out" class="sign-out">Déconnexion</button></div>
@@ -102,6 +104,7 @@
 
       <section id="view-services" class="view" hidden></section>
       <section id="view-clients" class="view" hidden></section>
+      <section id="view-effets" class="view" hidden></section>
       <section id="view-wiki" class="view" hidden></section>
 
       <section id="view-logs" class="view" hidden>
