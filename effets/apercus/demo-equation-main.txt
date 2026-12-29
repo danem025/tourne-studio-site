@@ -1,0 +1,5 @@
+video catalogue@2 graine=2026
+# « A Beautiful Day », doubles pages 14 et 15 : le retour à la maison, puis la nuit
+page dp14 7s = scene coucher-de-soleil@1(lueur-chaude.centre_x=0.3, lueur-chaude.centre_y=0.22)
+dp14 > dp15 = transition-fondu-noir@1(duree=1.8)
+page dp15 7s = scene nuit-magique@1

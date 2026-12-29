@@ -1,0 +1,4 @@
+video catalogue@2 graine=2026
+page dp14 7s = camera-plan-fixe@1 + lumiere-soir@1(force=0.25) + lueur-chaude@1(intensite=0.2, centre_x=0.3, centre_y=0.22, respiration_s=8)  # scene coucher-de-soleil@1
+dp14 > dp15 = transition-fondu-noir@1(duree=1.8)
+page dp15 7s = camera-plan-fixe@1 + vignette-douce@1(force=0.3) + scintillement-etoiles@1(force=0.35)  # scene nuit-magique@1

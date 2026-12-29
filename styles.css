@@ -549,4 +549,11 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
 .effet-fiche-texte ul{margin:0;padding-left:18px}
 .effet-regles{margin-top:18px}.effet-regles summary{cursor:pointer;font-weight:700;color:var(--ink)}.effet-regles ul{margin:10px 0 0;padding-left:18px}
 .effet-credits{margin-top:14px}
+.effet-ecriture{display:flex;gap:8px;align-items:flex-start;background:#f6f7f5;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:4px 0}
+.effet-ecriture code{flex:1;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:#2d3c46}
+.effet-copier{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font:600 12px system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.effet-fixe{background:#eef1f4;color:#55636e}.effet-besoin{background:#e6f1f6;color:#2f6a85}
+.effet-equation{margin:0 0 18px}.effet-equation summary{cursor:pointer;font-weight:700;color:var(--ink)}.effet-equation p{font-size:13px;line-height:1.55;color:#405462;margin:10px 0 6px}.effet-equation .effet-video{max-width:640px;display:block}
+.effet-scenes{margin:0 0 22px}.effet-scenes h2,.effet-titre-liste{font:800 17px system-ui,sans-serif;color:var(--ink);margin:0 0 4px}.effet-scenes>.muted{font-size:13px;margin:0 0 12px}
+.effet-titre-liste{margin:0 0 10px}
 @media(max-width:600px){.effet-grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.effet-recherche{min-width:0;width:100%}.effet-nom{font-size:13px}.effet-fiche{padding:16px}}
