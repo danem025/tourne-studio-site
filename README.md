@@ -1,6 +1,6 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres), `node tests/lecture.test.mjs` (app d'écoute).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres), `node tests/lecture.test.mjs` (app d'écoute), `node tests/effets.test.mjs` (page Effets).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
@@ -36,3 +36,9 @@ reprise de l'ancien site ChatGPT le 2026-12-25. Site statique sans serveur : `ca
 autres viennent du flux public `catalog-additions.json`. Après tout changement, lancer `node lecture/preparer.mjs` : il met
 la version à jour, sinon les téléphones gardent l'ancienne app en mémoire. Pour changer le nom affiché :
 `node lecture/preparer.mjs "Nouveau nom"`. Les images et sons des 3 livres ne se modifient pas ici.
+
+Effets (menu « Effets », `effets.js`) : la bibliothèque d'effets du Livre animé, en grille de vignettes qui s'animent au
+survol, avec filtres par catégorie, recherche et une fiche par effet. Le catalogue n'est pas écrit ici : c'est
+`engine/video_effects/catalogue.json` du moteur (le fichier que lit le rendu), publié avec le Wiki (champ `effects`).
+Les aperçus `effets/apercus/<id>-v<version>.jpg|mp4` sont produits par `python3 -m engine.video_effects.previews` du
+moteur (option `--studio`) ; images « A Beautiful Day », Book Dash, CC BY 4.0.
