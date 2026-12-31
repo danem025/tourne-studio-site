@@ -15,7 +15,6 @@ export const GESTES = {
 const FORCES = { 1: 'un peu', 2: 'normal', 3: 'fort' };
 const TAILLES = { large: 'toute la page', moyen: 'plan moyen', serre: 'de près' };
 const COULEURS = ['#e5484d', '#0b7bd3', '#8e4ec6', '#2b9a66', '#d97a00', '#c2298a', '#0797b9', '#6f6e77', '#5746af'];
-const PAR_PAGE_IA = 0.007;                              // mesuré le 31/12/2026 (plan + contrôle de la découpe)
 
 const LIBELLES = {
   requested: ['Demandé', 'L’agent regarde chaque double page et propose un plan. Tu le liras avant que le film soit fabriqué.'],
@@ -189,7 +188,7 @@ export async function montrerAgent(racine, { supabase, book, production, notify 
     if (a.lancer) {
       const b = el('button', { type: 'button', class: 'button primary', disabled: !a.lancerPossible }, p.state === 'requested' ? 'Lancer l’agent' : 'Relancer l’agent');
       b.addEventListener('click', async () => { b.disabled = true; if (await rpc('tourne_anime_lancer', { p_book: id })) lire(); else b.disabled = !a.lancerPossible; });
-      tete.append(el('div', { class: 'va-actions' }, b, el('span', { class: 'field-note' }, a.lancerPossible ? `Environ ${dollars(PAR_PAGE_IA)} par page d’analyse.` : REFUS.audio_first)));
+      tete.append(el('div', { class: 'va-actions' }, b, el('span', { class: 'field-note' }, !a.lancerPossible ? REFUS.audio_first : d.estimation_page ? `L’analyse coûte environ ${dollars(d.estimation_page)} par page.` : '')));
     }
     const etatPlans = el('p', { class: 'field-note' });
     const ctx = { rpc, book: id, peut: a.corriger, relire: () => { empreinte = ''; lire(); }, resume: () => {
