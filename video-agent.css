@@ -1,0 +1,39 @@
+/* L'agent du livre animé (video-agent.js) */
+.va{display:grid;gap:16px}
+.va h3{font-size:16px;margin:0 0 4px}
+.va h5{margin:14px 0 4px;font-size:13px;color:var(--ink-2)}
+.va .field-note{font-size:13px;margin:0}
+.va-tete{display:grid;gap:10px}
+.va-tete p{margin:0}
+.va-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.va .button{font-size:14px;height:40px}
+.va .button:disabled{opacity:.5;cursor:default;transform:none}
+.va-barre{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.va-barre progress{flex:1;max-width:420px;height:8px;accent-color:var(--video)}
+.va-film{display:block;width:100%;max-width:860px;border-radius:10px;background:#000}
+.va-liste{display:grid;gap:16px}
+.va-carte{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.va-carte.valide{border-color:#a9cfae}
+.va-carte header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.va-carte h4{margin:0;font-size:15px;color:var(--ink)}
+.va-etat{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.va-etat.valide{background:var(--brand-soft);color:var(--brand-ink)}
+.va-etat.a_faire{background:var(--info-soft);color:var(--info)}
+.va-image{position:relative;border-radius:8px;overflow:hidden;background:var(--line-2);align-self:start}
+.va-image img{display:block;width:100%;height:auto}
+.va-boite{position:absolute;border:2px solid var(--c);border-radius:6px;pointer-events:none}
+.va-boite b{position:absolute;left:-2px;top:-2px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--c);color:#fff;font-size:12px;line-height:1.3;padding:1px 6px;border-radius:5px 0 5px 0}
+.va-plan ul{margin:0;padding:0;list-style:none}
+.va-plan li{padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;color:var(--ink)}
+.va-plan li:last-child{border-bottom:0}
+.va-plan li small{display:block;font-size:12px;color:var(--muted)}
+.va-resume{margin:0;font-size:14px;color:var(--ink-2)}
+.va-edition{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.va-edition select{max-width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+.va-retirer{font-size:13px;color:var(--danger)}
+.va-plan .va-actions{margin-top:14px}
+.va-refaire{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.va-refaire input{flex:1 1 220px;min-width:0;height:40px;border:1px solid var(--line);border-radius:9px;padding:0 12px;color:var(--ink);font-size:14px}
+@media(min-width:1180px){.va-carte{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 20px}.va-carte header{grid-column:1/-1}}
+@media(max-width:700px){.va-boite b{font-size:10px;padding:0 4px;max-width:110px}.va-carte{padding:12px}}
+@media(min-width:1180px){.va-image{position:sticky;top:16px}}
