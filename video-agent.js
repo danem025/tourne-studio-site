@@ -13,7 +13,7 @@ export const GESTES = {
   respirer: 'respire', eventer: 'se balance',
 };
 const FORCES = { 1: 'un peu', 2: 'normal', 3: 'fort' };
-const TAILLES = { large: 'toute la page', moyen: 'plan moyen', serre: 'de près' };
+const TAILLES = { large: 'toute la page', moyen: 'plan moyen', serre: 'de près', detail: 'gros plan' };
 const COULEURS = ['#e5484d', '#0b7bd3', '#8e4ec6', '#2b9a66', '#d97a00', '#c2298a', '#0797b9', '#6f6e77', '#5746af'];
 
 const LIBELLES = {

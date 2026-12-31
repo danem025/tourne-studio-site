@@ -560,7 +560,7 @@ function buildProductionTabs(id){
   video.append(...[videoDemande,videoAgent,e.video?videoProd:null].filter(Boolean));
   montrerProduction(audioProd,{supabase,bookId:id,service:'audio',production:e.audio});
   if(e.video)montrerProduction(videoProd,{supabase,bookId:id,service:'video',production:e.video});
-  if(e.video?.settings?.format==='anime'&&e.video.state!=='cancelled')import('./video-agent.js?v=20261231-1').then(m=>m.montrerAgent(videoAgent,{supabase,book,production:e.video,notify,recharger:()=>refreshAll()})).catch(()=>{});
+  if(e.video?.settings?.format==='anime'&&e.video.state!=='cancelled')import('./video-agent.js?v=20261231-2').then(m=>m.montrerAgent(videoAgent,{supabase,book,production:e.video,notify,recharger:()=>refreshAll()})).catch(()=>{});
   showProductionTab(productionTab.id===id&&productionTab.tab?productionTab.tab:service==='video'?'video':'audio');
 }
 // Onglet ouvert, gardé quand la fiche se redessine (après une demande, par exemple).
