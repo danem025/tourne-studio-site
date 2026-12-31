@@ -18,7 +18,8 @@ const jourMois = (s) => new Date(s).toLocaleString('fr-FR', { day: 'numeric', mo
 
 // Liste « À traiter ». books : lignes de la table books ; queue : résultat de tourne_engine_queue (ou null).
 // Retourne [{ niveau: 'urgent'|'attention'|'info', titre, detail, bookId?, page? }].
-export function aTraiter(books = [], queue = null, { publie = (b) => b.status === 'published' } = {}) {
+// productions : résultat de tourne_productions (plans de film à valider, vidéos demandées).
+export function aTraiter(books = [], queue = null, { publie = (b) => b.status === 'published', productions = [] } = {}) {
   const out = [];
   const s = queue?.settings || {};
   if (s.breaker_tripped_at) out.push({ niveau: 'urgent', titre: 'Moteur arrêté par le coupe-circuit', detail: `${s.breaker_reason || 'raison inconnue'}. Les livres restent en file.`, page: 'queue' });
@@ -31,6 +32,12 @@ export function aTraiter(books = [], queue = null, { publie = (b) => b.status ==
     else if (b.status === 'waiting_review') out.push({ niveau: 'attention', titre, detail: 'Pages à vérifier avant publication', bookId: b.id });
     else if (b.status === 'blocked_quota') out.push({ niveau: 'attention', titre, detail: 'Quota atteint', bookId: b.id });
   }
+  const noms = new Map(books.map((b) => [b.id, b.title || b.source_filename || 'Livre']));
+  const videos = productions.filter((p) => p.service === 'video' && noms.has(p.book_id));
+  for (const p of videos) if (p.state === 'plan_ready') out.push({ niveau: 'attention', titre: noms.get(p.book_id), detail: 'Plan du film à valider', bookId: p.book_id });
+  const demandes = videos.filter((p) => p.state === 'requested');
+  if (demandes.length === 1) out.push({ niveau: 'info', titre: noms.get(demandes[0].book_id), detail: 'Livre animé demandé. Rien n’est lancé.', bookId: demandes[0].book_id });
+  else if (demandes.length) out.push({ niveau: 'info', titre: `${demandes.length} livres animés demandés`, detail: 'Rien n’est lancé. Ils sont dans les Livres, filtre Vidéo.', page: 'books' });
   const pause = (queue?.books || []).filter((q) => q.state === 'paused');
   if (pause.length) out.push({ niveau: 'info', titre: `${pause.length} livre${pause.length > 1 ? 's' : ''} en pause`,
     detail: `Crédit de voix épuisé, reprise automatique${s.el_reset_at ? ` le ${jourMois(s.el_reset_at)}` : ''}. Rien à faire.`, page: 'queue' });

@@ -550,3 +550,30 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
 .effet-regles{margin-top:18px}.effet-regles summary{cursor:pointer;font-weight:700;color:var(--ink)}.effet-regles ul{margin:10px 0 0;padding-left:18px}
 .effet-credits{margin-top:14px}
 @media(max-width:600px){.effet-grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.effet-recherche{min-width:0;width:100%}.effet-nom{font-size:13px}.effet-fiche{padding:16px}}
+
+/* Demandes par livre (demande.js), prix par page (prix.js) */
+.offre-trait{border:0;border-top:1px solid var(--line-2);margin:4px 0;width:100%}
+.offre-pages{display:flex;flex-wrap:wrap;gap:12px;padding-left:22px}
+.offre-pages label.offre-page,.modal .offre-pages label.offre-page{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:400;color:var(--ink-2)}
+.offre-pages input,.prix-pages input,.prix-taux input,.prix-champ input{height:38px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;color:var(--ink);font:inherit}
+.offre-pages input{width:84px}
+.devis{margin:12px 0;padding:14px 16px;border-radius:var(--radius);background:var(--brand-soft);display:grid;gap:10px}
+.devis p{margin:0}.devis-tete{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14px}
+.devis-prive{font-size:12px;color:var(--ink-2)}
+.devis-chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+.devis-chiffre{display:grid;gap:1px}.devis-chiffre span,.devis-chiffre small{font-size:13px;color:var(--ink-2)}
+.devis-chiffre strong{font-size:22px;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+.devis-detail{font-size:13px;color:var(--ink-2)}.devis-detail summary{cursor:pointer}
+.devis-detail ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}.devis-detail li{display:flex;justify-content:space-between;gap:12px}
+.devis-note{font-size:13px;color:var(--ink-2)}
+.demande{margin-bottom:14px}.demande-form{max-width:680px}.demande>.devis{max-width:680px}
+.demande-resume{margin:0 0 4px;font-size:15px;font-weight:600;color:var(--ink)}
+.prix-split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.prix-colonne{position:sticky;top:16px}.prix-colonne .devis{margin:0}
+.prix-split h2,.prix-grille h2{margin:0 0 10px;font-size:18px}.prix-grille h3{margin:18px 0 6px;font-size:15px}
+.prix-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600}.prix-pages input{width:100px}
+.prix-champ{display:inline-flex;align-items:center;gap:6px}.prix-champ input{width:100px;text-align:right}
+.prix-taux{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font-size:14px}.prix-taux input{width:90px}
+@media(max-width:900px){.prix-split{grid-template-columns:1fr}.prix-colonne{position:static}}
+@media(max-width:600px){.prix-table thead{display:none}.prix-table tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.prix-table td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 2px}.prix-table td::before{content:attr(data-label);color:var(--muted)}}
+.svc-tabs button.svc-absent{color:var(--muted)}.svc-tabs button.svc-absent.actif{color:var(--ink)}

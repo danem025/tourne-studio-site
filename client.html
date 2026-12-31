@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Tourne · Votre espace</title>
-  <link rel="stylesheet" href="styles.css?v=20261219-clients">
+  <link rel="stylesheet" href="styles.css?v=20261231-1">
   <style>
     .portal{max-width:860px;margin:0 auto;padding:28px 18px 60px}
     .portal-head{display:flex;align-items:center;gap:12px;margin-bottom:22px}
@@ -65,7 +65,7 @@
   <script src="config.js"></script>
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-    import { demarrer } from './client.js?v=20261219-2';
+    import { demarrer } from './client.js?v=20261231-1';
     const token = new URLSearchParams(location.search).get('k') || '';
     demarrer({ createClient, config: window.TOURNE_STUDIO_CONFIG || {}, root: document, token });
   </script>

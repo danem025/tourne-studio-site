@@ -6,16 +6,19 @@
 //   - les panneaux communs : badges de production, onglet « production » de la fiche livre, Journal.
 // Tout texte est inséré via textContent (jamais innerHTML).
 
+import { resumeAudio, resumeVideo } from './offres.js?v=20261231-1';
+
 export const SERVICES = {
   audio: { nom: 'Livre audio', court: 'Audio', icone: '♪', domaine: 'Audio' },
   video: { nom: 'Livre animé', court: 'Vidéo', icone: '▶', domaine: 'Vidéo' },
 };
 export const CHOIX = [['tout', 'Tout'], ['audio', 'Audio'], ['video', 'Vidéo']];
 export const ETATS = {
+  requested: 'Demandé', planning: 'Plan en cours', plan_ready: 'Plan à valider', approved: 'Plan validé',
   queued: 'En file', running: 'En cours', paused: 'En pause', succeeded: 'Publié', failed: 'Échec',
   prototype: 'Essai', cancelled: 'Annulé',
 };
-const PASTILLE = { queued: 'blue', running: 'blue', paused: 'amber', succeeded: 'mint', failed: 'red', prototype: 'lavender', cancelled: 'gris' };
+const PASTILLE = { requested: 'lavender', planning: 'blue', plan_ready: 'amber', approved: 'blue', queued: 'blue', running: 'blue', paused: 'amber', succeeded: 'mint', failed: 'red', prototype: 'lavender', cancelled: 'gris' };
 const CLE = 'tourne-service';
 
 // ------------------------------------------------------------------ choix global
@@ -62,9 +65,10 @@ export function compter(productions, service) {
   const n = (f) => l.filter(f).length;
   return {
     total: l.length,
-    enFile: n((p) => ['queued', 'running', 'paused'].includes(p.state)),
+    enFile: n((p) => ['queued', 'running', 'paused', 'planning', 'plan_ready', 'approved'].includes(p.state)),
     aVerifier: n((p) => p.state === 'failed'),
     prets: n((p) => p.state === 'succeeded'),
+    demandes: n((p) => p.state === 'requested'),
     essais: n((p) => p.state === 'prototype'),
     coutMois: l.reduce((t, p) => t + Number(p.month_usd || 0), 0),
     coutTotal: l.reduce((t, p) => t + Number(p.cost_usd || 0), 0),
@@ -109,7 +113,7 @@ export function badgeProduction(service, p) {
   const s = SERVICES[service];
   const etat = p ? p.state : 'queued';
   return el('span', { class: `svc-badge svc-${service}`, title: `${s.nom} : ${ETATS[etat] || etat}` },
-    el('b', {}, `${s.icone} ${s.court}`), el('span', { class: `svc-etat ${PASTILLE[etat] || ''}` }, ETATS[etat] || etat),
+    el('b', {}, `${s.icone} ${s.court}`), el('span', { class: `svc-etat ${PASTILLE[etat] || ''}` }, p?.voix_seule ? 'Voix du film' : ETATS[etat] || etat),
     p && Number(p.cost_usd) > 0 ? el('span', { class: 'svc-cout' }, usd(p.cost_usd, 2)) : null);
 }
 export function badgesLivre(bookId, prods, service = 'tout') {
@@ -161,22 +165,21 @@ export async function montrerProduction(racine, { supabase, bookId, service, pro
   const p = d.production || production;
   if (!p) {
     racine.replaceChildren(el('section', { class: 'detail-panel svc-vide' }, el('h3', {}, `${s.icone} ${s.nom}`),
-      el('p', {}, service === 'video'
-        ? 'Pas de production vidéo pour ce livre. Elle apparaîtra ici dès le premier essai vidéo (prototype en cours : parallaxe et plans fal.ai), avec ses coûts et son journal.'
-        : 'Pas de production audio pour ce livre.')));
+      el('p', {}, service === 'video' ? 'Pas encore de livre animé pour ce livre.' : 'Pas de production audio pour ce livre.')));
     return;
   }
   const etat = production?.state || p.state;
   const total = (d.by_provider || []).reduce((t, x) => t + Number(x.usd || 0), 0);
   const kv = (k, v) => el('div', { class: 'detail-kv' }, el('span', {}, k), el('strong', {}, v));
-  const reglages = Object.entries(p.settings || {}).filter(([, v]) => v !== false && v != null && v !== '');
+  const reglages = service === 'video' && p.settings?.format === 'anime' ? resumeVideo(p.settings) : service === 'audio' && p.settings?.voice_mode ? resumeAudio(p.settings)
+    : Object.entries(p.settings || {}).filter(([, v]) => v !== false && v != null && v !== '').map(([k, v]) => (v === true ? k : `${k} : ${v}`)).join(' · ');
   const livrables = Object.entries(p.deliverables || {});
   const ETAPE = { succeeded: 'terminée', failed: 'échec', retry: 'nouvel essai', running: 'en cours' };
   racine.replaceChildren(el('div', { class: 'svc-prod' },
     el('section', { class: 'detail-panel' }, el('h3', {}, `${s.icone} Production ${s.nom.toLowerCase()}`),
       kv('État', ETATS[etat] || etat), kv('Coût', `${usd(total, 3)} · ${(d.calls || []).length} appel(s) payant(s)`),
       kv('Créée le', quand(p.created_at)), kv('Dernière activité', quand(p.updated_at)),
-      reglages.length ? kv('Réglages', reglages.map(([k, v]) => (v === true ? k : `${k} : ${v}`)).join(' · ')) : null,
+      reglages ? kv('Réglages', reglages) : null,
       livrables.length ? el('div', {}, el('h4', {}, 'Livrables'), livrables.map(([k, v]) => kv(k, /^https?:\/\//.test(String(v)) ? el('a', { href: String(v), target: '_blank', rel: 'noopener' }, 'Ouvrir') : String(v)))) : null,
       p.note ? el('p', { class: 'field-note' }, p.note) : null),
     el('section', { class: 'detail-panel' }, el('h3', {}, 'Coût par fournisseur'),

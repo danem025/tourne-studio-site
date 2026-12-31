@@ -3,12 +3,12 @@
 // Aucune clé de fournisseur ici : les relevés (minutes GitHub, crédit ElevenLabs) sont faits chaque heure par le moteur.
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { montrerCouts } from './couts-suivi.js?v=20261212-1';
-import { repartirCommun } from './service.js?v=20261224-1';
+import { repartirCommun } from './service.js?v=20261231-1';
 
 const ONGLETS = [['resume', 'Résumé'], ['abonnements', 'Abonnements'], ['verse', 'Argent versé'], ['livres', 'Coûts par livre'], ['suivi', 'Suivi détaillé']];
 const TYPES = { abonnement: 'Abonnement', recharge: 'Recharge de crédit', depassement: 'Dépassement', autre: 'Autre' };
 const OFFRES = { basic: 'Basic', basic_plus: 'Basic+', pro: 'Pro' };
-const ETATS = { succeeded: 'Publié', published: 'Publié', failed: 'Échec', running: 'En cours', queued: 'En file', waiting: 'En attente', prototype: 'Essai', paused: 'En pause', cancelled: 'Annulé' };
+const ETATS = { succeeded: 'Publié', published: 'Publié', failed: 'Échec', running: 'En cours', queued: 'En file', waiting: 'En attente', prototype: 'Essai', requested: 'Demandé', planning: 'Plan en cours', plan_ready: 'Plan à valider', approved: 'Plan validé', paused: 'En pause', cancelled: 'Annulé' };
 const MEMO = 'tourne-couts-onglet';
 
 const usd = (n, max = 2) => (n == null || n === '' ? '—' : Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: max }));
