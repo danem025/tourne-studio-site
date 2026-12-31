@@ -5,31 +5,43 @@ const c = await import('../clients.js');
 const p = await import('../client.js');
 
 // Chaque choix a son explication.
-for (const x of [...o.SERVICES_DEPOT, ...o.TYPES_VIDEO, ...o.OPTIONS_AUDIO]) assert.ok(x.aide && x.aide.length > 30, `explication manquante : ${x.titre}`);
+for (const x of [...o.SERVICES_DEPOT, ...o.MOUVEMENTS, ...o.OPTIONS_VIDEO, ...o.OPTIONS_AUDIO]) assert.ok(x.aide && x.aide.length > 30, `explication manquante : ${x.titre}`);
 
-// Lecture d'un formulaire : vidéo → type gardé ; audio seul → pas de type ; genre inconnu ignoré.
+// Lecture d'un formulaire : services indépendants, réglages complets, genre inconnu ignoré.
+const c1 = (v) => ({ checked: !!v });
 const form = (v) => ({ elements: {
+  service_audio: c1(v.audio ?? true), service_video: c1(v.video),
   voice_mode: [{ value: 'single', checked: v.voice !== 'multi' }, { value: 'multi', checked: v.voice === 'multi' }],
-  service: [{ value: 'audio', checked: v.service !== 'video' }, { value: 'video', checked: v.service === 'video' }],
-  video_type: o.TYPES_VIDEO.map((t) => ({ value: t.id, checked: v.type === t.id })),
-  with_music: { checked: !!v.music }, with_ambience: { checked: !!v.amb }, with_effects: { checked: !!v.fx },
-  book_kind: { value: v.kind || '' },
+  v_etendue: [{ value: 'livre', checked: !v.pages }, { value: 'extrait', checked: !!v.pages }],
+  v_page_from: { value: v.pages?.[0] ?? '' }, v_page_to: { value: v.pages?.[1] ?? '' },
+  v_mouvement: [{ value: 'vivant', checked: !v.doux }, { value: 'doux', checked: !!v.doux }],
+  v_sous_titres: c1(true), v_musique: c1(v.vmusique), v_bruitages: c1(true),
+  with_music: c1(v.music), with_ambience: c1(v.amb), with_effects: c1(v.fx), book_kind: { value: v.kind || '' },
 } });
-let r = o.lireOffre(form({ service: 'video', type: 'decor', voice: 'multi', kind: 'bd' }));
-assert.deepEqual([r.service, r.video_type, r.voice_mode, r.production_offer, r.book_kind], ['video', 'decor', 'multi', 'pro', 'bd']);
-r = o.lireOffre(form({ type: 'decor', amb: true, kind: 'poeme' }));
-assert.deepEqual([r.service, r.video_type, r.production_offer, r.book_kind], ['audio', null, 'basic_plus', null]);
-r = o.lireOffre(form({ service: 'video' }));
-assert.equal(r.video_type, 'sauts', 'vidéo sans type : case par case par défaut');
-assert.deepEqual(o.lireOffre(null), { voice_mode: 'single', with_music: false, with_ambience: false, with_effects: false,
-  production_offer: 'basic', service: 'audio', video_type: null, book_kind: null });
+let r = o.lireOffre(form({ video: true, doux: true, pages: ['3', '12'], voice: 'multi', kind: 'bd' }));
+assert.deepEqual([r.audio, r.voice_mode, r.production_offer, r.book_kind], [true, 'multi', 'pro', 'bd']);
+assert.deepEqual(r.video, { etendue: 'extrait', page_from: 3, page_to: 12, mouvement: 'doux', sous_titres: true, musique: false, bruitages: true });
+assert.equal(o.resumeVideo(r.video), 'Pages 3 à 12 · mouvement doux · sous-titres · bruitages');
+r = o.lireOffre(form({ amb: true, kind: 'poeme' }));
+assert.deepEqual([r.audio, r.video, r.production_offer, r.book_kind], [true, null, 'basic_plus', null]);
+r = o.lireOffre(form({ audio: false, video: true, amb: true, music: true }));
+assert.deepEqual([r.audio, r.with_ambience, r.with_music, r.production_offer], [false, false, false, 'basic'], 'vidéo seule : les sons du livre audio ne partent pas');
+assert.equal(o.erreurOffre(r), '');
+assert.match(o.erreurOffre(o.lireOffre(null)), /au moins un service/);
+assert.match(o.erreurOffre(o.lireOffre(form({ video: true, pages: ['9', '3'] }))), /première et la dernière/);
+assert.match(o.erreurOffre(o.lireOffre(form({ video: true, pages: ['', ''] }))), /première et la dernière/);
+assert.match(o.erreurOffre(o.lireOffre(form({ video: true, pages: ['3', '40'] })), 32), /32 pages/);
 
 // Genre : corrigé > détecté > à détecter.
 assert.equal(o.genreLabel('bd', 'album'), 'Bande dessinée');
 assert.equal(o.genreLabel(null, 'album'), 'Album illustré (détecté)');
 assert.equal(o.genreLabel(null, null), 'À détecter');
-assert.deepEqual(o.defautsPropres({ voice_mode: 'x', service: 'video', video_type: 'zzz', with_music: 1 }),
-  { voice_mode: 'single', with_music: true, with_ambience: false, with_effects: false, service: 'video', video_type: 'sauts' });
+// Fiches clients d'avant : service 'video' incluait l'audio ; un extrait n'est jamais un choix par défaut.
+let d = o.defautsPropres({ voice_mode: 'x', service: 'video', video_type: 'decor', with_music: 1 });
+assert.deepEqual([d.voice_mode, d.with_music, d.audio, d.video.mouvement], ['single', true, true, 'vivant']);
+assert.deepEqual([o.defautsPropres({}).audio, o.defautsPropres({}).video, o.defautsPropres({ service: 'audio' }).video], [true, null, null]);
+d = o.defautsPropres({ audio: false, video: { etendue: 'extrait', page_from: 1, page_to: 4, mouvement: 'doux' } });
+assert.deepEqual([d.audio, d.video.etendue, 'page_from' in d.video, d.video.mouvement], [false, 'livre', false, 'doux']);
 
 // Lien privé du client : même site que le Studio, jeton dans k.
 const tok = 'a'.repeat(64);
@@ -42,6 +54,8 @@ assert.equal(c.resume({ books: 3, in_progress: 1, ready: 2, video_requested: 1, 
 // Page du client : états lisibles, erreurs sans jargon.
 assert.equal(p.etat({ state: 'running', step: 'narrate' }).detail, 'enregistrement des voix');
 assert.equal(p.etat({ state: 'ready' }).label, 'Prêt');
+assert.equal(p.etat({ state: 'ready', audio_wanted: false, video: { state: 'requested' } }).label, 'Voix enregistrée', 'vidéo seule : pas prêt sans film');
+assert.equal(p.etat({ state: 'ready', audio_wanted: false, video: { state: 'succeeded' } }).label, 'Prêt');
 assert.match(p.messageErreur('portal_link_invalid'), /plus valable/);
 assert.match(p.messageErreur('boom'), /redéposez/);
 // Marque blanche : logo refusé s'il n'est pas une image légère ; ombre des boutons calculée.
@@ -51,4 +65,7 @@ assert.match(c.logoRefuse({ type: 'image/webp', size: 2 * 1024 * 1024 }), /1 Mo/
 assert.match(c.logoRefuse(null), /image/);
 assert.equal(p.assombrir('#ffffff', 0.5), '#808080');
 assert.equal(p.assombrir('rouge'), '');
+// Le client ne reçoit jamais de prix : aucun de ses fichiers n'importe la page Prix.
+const { readFileSync } = await import('node:fs');
+for (const f of ['client.js', 'client.html', 'offres.js']) assert.ok(!/prix\.js|tourne_prices|demande\.js/.test(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), `${f} ne doit rien savoir des prix`);
 console.log('clients : ok');

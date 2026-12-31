@@ -1,8 +1,8 @@
 // Options de production choisies au dépôt (combinables) ; production_offer reste dérivée pour compatibilité.
-// Service (audio, ou audio + vidéo), type de vidéo et genre viennent de offres.js (mêmes choix que la page d'un client).
+// Services (audio, livre animé ou les deux), leurs réglages et le genre viennent de offres.js (mêmes choix que la page d'un client).
 function productionOptions(){
   const o=lireOffre(document.getElementById('upload-form'));
-  return {voice_mode:o.voice_mode,with_music:o.with_music,with_ambience:o.with_ambience,with_effects:o.with_effects,production_offer:o.production_offer};
+  return {voice_mode:o.voice_mode,with_music:o.with_music,with_ambience:o.with_ambience,with_effects:o.with_effects,production_offer:o.production_offer,audio_wanted:o.audio};
 }
 function optionsLabel(book){
   const multi=(book.voice_mode||(book.production_offer==='pro'?'multi':'single'))==='multi';
@@ -14,10 +14,13 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { clearResumableUpload, uploadResumablePdf } from './resumable-upload.mjs?v=20261116-1';
 import { retryUnavailableReason } from './retry-capability.mjs?v=20261121-1';
 import { MAX_PDF_BYTES, batchEstimate, collectBooks, runPool } from './batch-intake.mjs?v=20261211-1';
-import { champsOffre, lireOffre } from './offres.js?v=20261219-1';
-import { montrerClients, panneauClientLivre } from './clients.js?v=20261219-ux';
-import { aTraiter, raisonEchec, FILTRES, filtrerLivres, compterCategories } from './accueil.js?v=20261219-ux';
-import { SERVICES, lireService, parLivre, garderLivre, compter, badgesLivre, selecteur, montrerJournal, montrerProduction, servicesDuLivre } from './service.js?v=20261224-1';
+import { champsOffre, lireOffre, erreurOffre } from './offres.js?v=20261231-1';
+import { carteDevis } from './prix.js?v=20261231-1';
+import { panneauAudio, panneauVideo, audioManque } from './demande.js?v=20261231-1';
+import { compterPages } from './pages-pdf.mjs?v=20261231-1';
+import { montrerClients, panneauClientLivre } from './clients.js?v=20261231-1';
+import { aTraiter, raisonEchec, FILTRES, filtrerLivres, compterCategories } from './accueil.js?v=20261231-1';
+import { SERVICES, lireService, parLivre, garderLivre, compter, badgesLivre, selecteur, montrerJournal, montrerProduction } from './service.js?v=20261231-1';
 
 const CONFIG = window.TOURNE_STUDIO_CONFIG || {};
 const STAGES = [
@@ -80,6 +83,7 @@ let activeBookId = null;
 let service = lireService();
 let productions = [];
 let prods = new Map();
+let grille = null;   // grille de prix par page (administrateur seul), null si la base ne l'a pas encore
 let toastTimer;
 const draftTimers = new Map();
 const draftWrites = new Map();
@@ -210,7 +214,7 @@ function notify(message) { const el=$('#toast'); el.textContent=message;el.class
 function showAuth() { $('#login').hidden=false; $('#app').hidden=true; }
 function showApp() { $('#login').hidden=true; $('#app').hidden=false; $('#user-email').textContent=currentUser.email||''; }
 function bookPermalink(bookId) { const url=new URL(window.location.pathname,window.location.origin);url.searchParams.set('book',bookId);return url.href; }
-const STUDIO_VIEWS=['overview','books','queue','logs','couts','services','clients','effets','wiki'];
+const STUDIO_VIEWS=['overview','books','queue','logs','couts','prix','services','clients','effets','wiki'];
 let clientList=[];
 let routeApplied=false;
 function updateStudioHistory(view,{bookId=activeBookId,mode='push'}={}) {
@@ -285,6 +289,8 @@ async function refreshAll() {
   books=b.data||[]; jobs=j.data||[]; events=e.data||[]; readerReleaseStages=p.error?[]:(p.data||[]);
   try{const r=await supabase.rpc('tourne_productions');productions=r.error?[]:(r.data||[]);}catch{productions=[];}
   try{const r=await supabase.from('clients').select('id,name,status,defaults,publish_in_app').order('name');clientList=r.error?[]:(r.data||[]);}catch{clientList=[];}
+  try{const r=await supabase.rpc('tourne_prices');grille=r.error?null:r.data;}catch{grille=null;}
+  {const seules=new Set(books.filter(b=>b.audio_wanted===false).map(b=>b.id));for(const p of productions)if(p.service==='audio'&&seules.has(p.book_id))p.voix_seule=true;}
   prods=parLivre(productions);
   renderOverview(); renderBooks(); renderQueue(); renderLogs(); refreshQueue();
   $('#nav-book-count').textContent=books.filter(x=>garderLivre(x,prods,service)).length;
@@ -305,7 +311,7 @@ async function refreshAll() {
 let bookFilter={etat:'all',client:'',texte:''};
 const clientName=id=>clientList.find(c=>c.id===id)?.name||'';
 function renderTodo(){
-  const items=aTraiter(books.filter(x=>garderLivre(x,prods,service)),engineQueue,{publie:isPublishedOnline});
+  const items=aTraiter(books.filter(x=>garderLivre(x,prods,service)),engineQueue,{publie:isPublishedOnline,productions});
   const urgent=items.filter(i=>i.niveau!=='info').length;
   const badge=$('#nav-todo-count');if(badge){badge.hidden=!urgent;badge.textContent=urgent;}
   $('#todo-empty').hidden=items.length>0;
@@ -339,7 +345,7 @@ function renderOverview() {
       const c=compter(productions,k);const card=document.createElement('a');card.className=`svc-card svc-${k}`;card.href=`?page=books&service=${k}`;
       card.addEventListener('click',ev=>{if(ev.metaKey||ev.ctrlKey)return;ev.preventDefault();setService(k);showView('books');});
       const h=document.createElement('strong');h.textContent=`${n(k).icone} ${n(k).nom}`;
-      const p=document.createElement('span');p.textContent=c.total?`${c.total} production${c.total>1?'s':''} · ${c.prets} publiée${c.prets>1?'s':''} · ${c.enFile} en cours${c.essais?` · ${c.essais} essai${c.essais>1?'s':''}`:''}`:(k==='video'?'Aucune production pour le moment (prototype en cours).':'Aucune production.');
+      const p=document.createElement('span');p.textContent=c.total?`${c.total} production${c.total>1?'s':''} · ${c.prets} publiée${c.prets>1?'s':''} · ${c.enFile} en cours${c.demandes?` · ${c.demandes} demandé${c.demandes>1?'s':''}`:''}${c.essais?` · ${c.essais} essai${c.essais>1?'s':''}`:''}`:(k==='video'?'Aucun livre animé pour le moment. Demande-le depuis la fiche d’un livre.':'Aucune production.');
       const m=document.createElement('small');m.textContent=`Ce mois : ${c.coutMois.toLocaleString('fr-FR',{style:'currency',currency:'USD'})} · depuis le début : ${c.coutTotal.toLocaleString('fr-FR',{style:'currency',currency:'USD'})}`;
       card.append(h,p,m);return card;}));
   }
@@ -542,16 +548,25 @@ function buildProductionTabs(id){
   const video=document.createElement('div');video.dataset.productionTab='video';
   const audioProd=document.createElement('div');audio.append(audioProd);
   for(const node of [...root.children]){if(node===head)continue;if(node.classList?.contains('metadata-editor'))livre.append(node);else audio.append(node);}
-  const e=prods.get(id)||{};const has=servicesDuLivre(id,prods);
+  const e=prods.get(id)||{};
   const tabs=document.createElement('div');tabs.className='svc-tabs';tabs.setAttribute('role','tablist');
-  const defs=[['audio',`${SERVICES.audio.icone} ${SERVICES.audio.nom}`,e.audio||has.includes('audio')],['video',`${SERVICES.video.icone} ${SERVICES.video.nom}`,e.video],['livre','Le livre (PDF et fiche)',true]];
-  for(const [k,label,on] of defs){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.productionTabButton=k;b.textContent=label+(on?'':' · aucune');if(!on)b.classList.add('svc-absent');b.addEventListener('click',()=>showProductionTab(k));tabs.append(b);}
+  const defs=[['audio',`${SERVICES.audio.icone} ${SERVICES.audio.nom}`,!audioManque(books.find(b=>b.id===id)||{},e.audio)],['video',`${SERVICES.video.icone} ${SERVICES.video.nom}`,e.video],['livre','Le livre (PDF et fiche)',true]];
+  for(const [k,label,on] of defs){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.productionTabButton=k;b.textContent=label+(on?'':' · à demander');if(!on)b.classList.add('svc-absent');b.addEventListener('click',()=>showProductionTab(k));tabs.append(b);}
   root.append(tabs,audio,video,livre);
+  // Ce qui manque se demande ici ; ce qui est demandé s'y modifie. Dessous : l'agent vidéo, puis le suivi de la production.
+  const book=books.find(b=>b.id===id);const ctx={supabase,book,audio:e.audio,grille,notify,recharger:()=>refreshAll()};
+  const demandeAudio=panneauAudio({...ctx,production:e.audio});if(demandeAudio)audio.prepend(demandeAudio);
+  const videoDemande=panneauVideo({...ctx,production:e.video});const videoAgent=document.createElement('div');const videoProd=document.createElement('div');
+  video.append(...[videoDemande,videoAgent,e.video?videoProd:null].filter(Boolean));
   montrerProduction(audioProd,{supabase,bookId:id,service:'audio',production:e.audio});
-  montrerProduction(video,{supabase,bookId:id,service:'video',production:e.video});
-  showProductionTab(service==='video'?'video':'audio');
+  if(e.video)montrerProduction(videoProd,{supabase,bookId:id,service:'video',production:e.video});
+  if(e.video?.settings?.format==='anime'&&e.video.state!=='cancelled')import('./video-agent.js?v=20261231-1').then(m=>m.montrerAgent(videoAgent,{supabase,book,production:e.video,notify,recharger:()=>refreshAll()})).catch(()=>{});
+  showProductionTab(productionTab.id===id&&productionTab.tab?productionTab.tab:service==='video'?'video':'audio');
 }
+// Onglet ouvert, gardé quand la fiche se redessine (après une demande, par exemple).
+let productionTab={id:null,tab:null};
 function showProductionTab(k){
+  productionTab={id:activeBookId,tab:k};
   $$('#book-detail [data-production-tab]').forEach(t=>t.hidden=t.dataset.productionTab!==k);
   $$('#book-detail [data-production-tab-button]').forEach(b=>{const on=b.dataset.productionTabButton===k;b.classList.toggle('actif',on);b.setAttribute('aria-selected',String(on));});
 }
@@ -798,6 +813,7 @@ function renderOfferFields(clientId){
   priv.innerHTML='<input type="checkbox" id="batch-private" name="batch_private"><span><strong>Privé</strong><small>Jamais publié dans l’app Tourne : livré seulement (essai, ou livre d’un client).</small></span>';
   priv.querySelector('input').checked=client?!client.publish_in_app:false;
   $('#offer-slot').replaceChildren(champsOffre(client?.defaults||{},{extra:[priv]}));
+  renderBatchPrice();
 }
 function openUpload(clientId) { if(!batchRunning){resetUploadForm();renderOfferFields(typeof clientId==='string'?clientId:'');$('#upload-message').textContent='';$('#upload-message').className='form-message';}$('#upload-dialog').showModal(); }
 function progress(percent,label) { $('#upload-progress').hidden=false;$('#upload-progress-bar').style.width=`${percent}%`;$('#upload-percent').textContent=`${Math.round(percent)} %`;$('#upload-status').textContent=label; }
@@ -889,13 +905,31 @@ async function persistBookTaxonomies(bookId,{author,illustrator,publisher,series
 }
 // ---------------------------------------------------------------- Dépôt par lots (un PDF, plusieurs PDF ou un ZIP)
 let batchPicked={items:[],skipped:[]},batchRunning=false,batchEstimateData=null;
-function batchOptionsPayload(){const o=productionOptions();const x=lireOffre($('#upload-form'));return {...o,private:!!$('#batch-private')?.checked,client_id:$('#upload-client')?.value||null,service:x.service,video_type:x.video_type,book_kind:x.book_kind};}
+function batchOptionsPayload(){const o=productionOptions();const x=lireOffre($('#upload-form'));return {...o,private:!!$('#batch-private')?.checked,client_id:$('#upload-client')?.value||null,video:x.video,book_kind:x.book_kind};}
 async function scanPicked(fileList){
   const box=$('#batch-summary');box.hidden=false;box.innerHTML='<p class="muted">Lecture des fichiers…</p>';
   batchPicked=await collectBooks(fileList);
   const n=batchPicked.items.length,total=batchPicked.items.reduce((s,i)=>s+i.size,0);
   $('#file-name').textContent=n?`${n} livre${n>1?'s':''} prêt${n>1?'s':''} · ${fmtSize(total)}`:'Aucun PDF trouvé · choisir d’autres fichiers';
   await renderBatchSummary();
+  countBatchPages();
+}
+// Pages de chaque PDF, comptées dans le navigateur pour estimer le prix (40 livres au plus : au-delà, trop long à lire).
+let batchPages=new Map();
+async function countBatchPages(){
+  const items=batchPicked.items,pages=new Map();batchPages=pages;
+  if(!grille||items.length>40)return renderBatchPrice();
+  for(const it of items){if(batchPicked.items!==items||batchRunning)return;try{pages.set(it,await compterPages(await it.load()));}catch{pages.set(it,null);}renderBatchPrice();}
+}
+function renderBatchPrice(){
+  const slot=$('#batch-price');if(!slot)return;
+  if(!grille){slot.replaceChildren();return;}
+  const {items}=batchPicked;const known=items.map(i=>batchPages.get(i)).filter(Boolean);const total=known.reduce((s,n)=>s+n,0);
+  const o=lireOffre($('#upload-form'));const refus=erreurOffre(o);
+  // Un extrait se compte par livre : on multiplie les pages demandées par le nombre de livres.
+  const n=known.length;const video=o.video?.etendue==='extrait'&&n>1&&!refus?{...o.video,page_from:1,page_to:(o.video.page_to-o.video.page_from+1)*n}:o.video;
+  const note=!items.length?'Choisis un PDF pour compter ses pages.':items.length>40?'Plus de 40 livres : le total se calcule une fois les livres reçus.':n<items.length?(batchPages.size<items.length?`Pages comptées : ${n} livre${n>1?'s':''} sur ${items.length}…`:`${items.length-n} livre${items.length-n>1?'s':''} sans nombre de pages lisible, non compté${items.length-n>1?'s':''}.`):`${total} pages dans ${n>1?`${n} PDF`:'le PDF'}. Une double page scannée comptera pour deux.`;
+  slot.replaceChildren(refus?'':carteDevis(grille,{...o,video},total,{titre:items.length>1?`Prix de vente des ${items.length} livres`:'Prix de vente',note}));
 }
 async function renderBatchSummary(){
   const box=$('#batch-summary');const {items,skipped}=batchPicked;
@@ -941,11 +975,11 @@ async function intakeOne(file,{batchId,opts,seen}){
     const safeName=file.name.normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-120);
     bookId=crypto.randomUUID();path=`${bookId}/original/${safeName}`;
     const title=file.name.replace(/\.pdf$/i,'').replace(/[._-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,180)||'Livre à identifier';
-    const {private:isPrivate,client_id,service:_service,video_type:_video,book_kind,...production}=opts;
+    const {private:isPrivate,client_id,video:_video,book_kind,...production}=opts;
     const row={id:bookId,title,language_code:'fr',metadata_verified:false,source_filename:file.name,source_object_path:path,source_sha256:hash,source_bytes:file.size,status:'uploading',created_by:currentUser.id,batch_id:batchId,...production};
     if(client_id)row.client_id=client_id;
     if(book_kind)row.book_kind=book_kind;
-    if(isPrivate)row.bibliographic_metadata={engine_visibility:'private',engine_tag:client_id?'client':'lot-prive'};
+    if(isPrivate||!opts.audio_wanted)row.bibliographic_metadata={engine_visibility:'private',engine_tag:client_id?'client':'lot-prive'};
     else if(client_id)row.bibliographic_metadata={engine_tag:'client'};
     const ins=await supabase.from('books').insert(row);
     if(ins.error){if(ins.error.code==='23505')return {status:'duplicate',message:'déjà dans le Studio'};throw ins.error;}
@@ -957,14 +991,15 @@ async function intakeOne(file,{batchId,opts,seen}){
   }
   const q=await supabase.rpc('tourne_enqueue_book',{p_book_id:bookId,p_run_id:runId});
   if(q.error)throw q.error;
-  // Vidéo demandée : production « Essai » notée avec son type. Aucun rendu ne part seul (feu vert de Dany).
-  if(opts.service==='video'){
-    const v=await supabase.rpc('engine_production_set',{p_book:bookId,p_service:'video',p_state:'prototype',p_settings:{type:opts.video_type,requested_by:'studio',requested_at:new Date().toISOString()},p_note:'Demandée au dépôt. Aucun rendu automatique : attend le feu vert de Dany.'});
-    if(v.error)console.warn('Production vidéo non notée :',v.error.message);
+  // Livre animé demandé : noté à l'état « Demandé » avec ses réglages. Rien ne démarre seul (feu vert de Dany).
+  let videoNotee=true;
+  if(opts.video){
+    const v=await supabase.rpc('tourne_request_production',{p_book:bookId,p_service:'video',p_settings:opts.video});
+    if(v.error){videoNotee=false;console.warn('Demande vidéo non notée :',v.error.message);}
   }
   clearResumableUpload(undefined,path,file);
   await supabase.from('audit_events').insert({book_id:bookId,run_id:runId,level:'info',event_type:'upload_queued',message:batchId?'PDF reçu dans un lot et mis en file.':'PDF reçu et mis en file.',details:{filename:file.name,bytes:file.size,sha256:hash,batch_id:batchId}});
-  return {status:'queued',bookId};
+  return {status:'queued',bookId,...(videoNotee?{}:{message:'en file · livre animé non noté, demande-le depuis sa fiche'})};
 }
 async function handleUpload(ev){
   ev.preventDefault();
@@ -972,6 +1007,8 @@ async function handleUpload(ev){
   const message=$('#upload-message');message.className='form-message';message.textContent='';
   const {items}=batchPicked;
   if(!items.length){message.classList.add('error');message.textContent='Choisissez un ou plusieurs PDF, ou un ZIP de PDF.';return;}
+  const refus=erreurOffre(lireOffre($('#upload-form')),items.length===1?batchPages.get(items[0]):null);
+  if(refus){message.classList.add('error');message.textContent=refus;return;}
   const submit=$('#upload-submit');submit.disabled=true;batchRunning=true;
   const opts=batchOptionsPayload();const seen=new Map();let batchId=null;
   const leaveGuard=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',leaveGuard);
@@ -993,7 +1030,7 @@ async function handleUpload(ev){
       try{r=await intakeOne(await it.load(),{batchId,opts,seen});}
       catch(error){r={status:'error',message:safeError(error?.message||String(error))};}
       counts[r.status]=(counts[r.status]||0)+1;done++;
-      mark(i,`is-${r.status}`,r.status==='queued'?'en file':r.message||r.status);
+      mark(i,`is-${r.status}`,r.message||(r.status==='queued'?'en file':r.status));
       progress(done/items.length*100,`Envoi · ${done} sur ${items.length}`);
       return r;
     });
@@ -1013,7 +1050,7 @@ async function handleUpload(ev){
     window.removeEventListener('beforeunload',leaveGuard);batchRunning=false;submit.disabled=false;
   }
 }
-function resetUploadForm(){$('#upload-form').reset();batchPicked={items:[],skipped:[]};$('#batch-summary').hidden=true;$('#batch-summary').innerHTML='';$('#file-name').textContent='Choisir des PDF ou un ZIP, ou les déposer ici';$('#upload-submit').textContent='Importer et mettre en file';$('#upload-progress').hidden=true;}
+function resetUploadForm(){$('#upload-form').reset();batchPages=new Map();batchPicked={items:[],skipped:[]};$('#batch-summary').hidden=true;$('#batch-summary').innerHTML='';$('#file-name').textContent='Choisir des PDF ou un ZIP, ou les déposer ici';$('#upload-submit').textContent='Importer et mettre en file';$('#upload-progress').hidden=true;}
 
 // ---------------------------------------------------------------- File de traitement (état réel du moteur)
 const QUEUE_LABELS={uploading:'Envoi en cours',waiting:'En attente',running:'En cours',paused:'En pause · crédit',published:'Publié',failed:'Échoué'};
@@ -1066,15 +1103,16 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   $$('.view').forEach(v=>v.hidden=true);
   const target=$(`#view-${view}`);if(target)target.hidden=false;
   $$('.nav-item').forEach(n=>{const on=n.dataset.view===view;n.classList.toggle('active',on);if(on)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
-  $('#current-crumb').textContent=({overview:'Accueil',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',services:'Services et chantiers',clients:'Clients',effets:'Effets',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
+  $('#current-crumb').textContent=({overview:'Accueil',books:'Livres',queue:'File de traitement',logs:'Journal',couts:'Coûts',prix:'Prix',services:'Services et chantiers',clients:'Clients',effets:'Effets',wiki:'Wiki',book:'Fiche du livre'})[view]||'Tourne Studio';
   if(view!=='book')activeBookId=null;
-  if(view==='services')import('./services.js?v=20261224-1').then(m=>m.montrerServices($('#view-services'),{supabase,service})).catch(()=>{$('#view-services').textContent='Services indisponibles pour le moment.';});
+  if(view==='services')import('./services.js?v=20261231-1').then(m=>m.montrerServices($('#view-services'),{supabase,service})).catch(()=>{$('#view-services').textContent='Services indisponibles pour le moment.';});
   if(view==='logs')renderLogs();
   if(view==='clients')montrerClients($('#view-clients'),{supabase,books,notify,etat:b=>stageFor(b.status),ouvrirLivre:id=>{showView('book',{bookId:id});renderBookDetail(id);},deposer:id=>openUpload(id)});
   if(view!=='clients'&&new URL(window.location.href).searchParams.has('client')){const u=new URL(window.location.href);u.searchParams.delete('client');u.searchParams.delete('onglet');window.history.replaceState(window.history.state,'',u);}
   if(view==='effets')import('./effets.js?v=20261229-1').then(m=>m.montrerEffets($('#view-effets'),{supabase})).catch(()=>{$('#view-effets').textContent='Effets indisponibles pour le moment.';});
   if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
-  if(view==='couts')import('./couts-onglets.js?v=20261224-1').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
+  if(view==='prix')import('./prix.js?v=20261231-1').then(m=>m.montrerPrix($('#view-prix'),{supabase,notify,surChange:g=>{grille=g;}})).catch(()=>{$('#view-prix').textContent='Prix indisponibles pour le moment.';});
+  if(view==='couts')import('./couts-onglets.js?v=20261231-1').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -1105,7 +1143,8 @@ pdfPicker.addEventListener('change',ev=>{if(batchRunning)return;const files=ev.t
 pdfDrop.addEventListener('dragover',ev=>{ev.preventDefault();pdfDrop.classList.add('drag-over');});
 pdfDrop.addEventListener('dragleave',ev=>{if(!pdfDrop.contains(ev.relatedTarget))pdfDrop.classList.remove('drag-over');});
 pdfDrop.addEventListener('drop',ev=>{ev.preventDefault();pdfDrop.classList.remove('drag-over');if(batchRunning)return;const files=ev.dataTransfer?.files;if(!files||!files.length)return;scanPicked(files).catch(error=>{$('#upload-message').className='form-message error';$('#upload-message').textContent=safeError(error.message);});});
-$('#upload-form').addEventListener('change',ev=>{if(ev.target.id==='upload-client'){renderOfferFields(ev.target.value);}if(ev.target.matches('input[name="voice_mode"],input[type="checkbox"],#upload-client')&&batchPicked.items.length&&!batchRunning)renderBatchSummary();});
+$('#upload-form').addEventListener('input',()=>{if(!batchRunning)renderBatchPrice();});
+$('#upload-form').addEventListener('change',ev=>{if(!batchRunning)renderBatchPrice();if(ev.target.id==='upload-client'){renderOfferFields(ev.target.value);}if(ev.target.matches('input[name="voice_mode"],input[type="checkbox"],#upload-client')&&batchPicked.items.length&&!batchRunning)renderBatchSummary();});
 document.addEventListener('click',ev=>{const chip=ev.target.closest('[data-queue-filter]');if(chip){queueFilter=chip.dataset.queueFilter;renderQueue();}});
 // File visible : actualisée toutes les 20 s tant qu'elle est affichée.
 setInterval(()=>{if(currentUser&&!$('#view-queue').hidden&&!document.hidden)refreshQueue();},20000);

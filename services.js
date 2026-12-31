@@ -5,7 +5,7 @@
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { fiche, listePR, filtrer as filtrerProjets } from './projets.js?v=20261212-2';
 import { comparer } from './couts-onglets.js?v=20261224-1';
-import { el, SERVICES } from './service.js?v=20261224-1';
+import { el, SERVICES } from './service.js?v=20261231-1';
 
 export const BLOCS = [
   { id: 'audio', domaine: 'Audio', nom: 'Livre audio', icone: '♪',

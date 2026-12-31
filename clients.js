@@ -1,7 +1,7 @@
 // Page « Clients » du Studio : les éditeurs sous contrat, leur lien privé (page client.html, sans identifiant), leurs
 // livres et leurs chiffres. Sources : RPC tourne_clients (liste et chiffres), table clients (fiche), RPC
 // tourne_client_link (nouveau lien / lien coupé), table books (livres rattachés). Texte inséré via textContent.
-import { champsOffre, defautsPropres, genreLabel, lireOffre, GENRES, AIDE_GENRE } from './offres.js?v=20261219-1';
+import { champsOffre, defautsPropres, genreLabel, lireOffre, erreurOffre, GENRES, AIDE_GENRE } from './offres.js?v=20261231-1';
 
 export const STATUTS = [['prospect', 'Prospect'], ['actif', 'Actif'], ['pause', 'En pause'], ['termine', 'Terminé']];
 const NOM_STATUT = Object.fromEntries(STATUTS);
@@ -137,12 +137,13 @@ function ficheClient(c, ctx, recharger) {
     el('label', { class: 'check-row' }, el('input', { type: 'checkbox', name: 'publish_in_app', checked: c.publish_in_app }),
       el('span', {}, 'Publier aussi ses livres dans l’app Tourne (sinon : privés, livrés au client seulement)')),
     el('h4', {}, 'Choix cochés d’avance sur sa page'),
-    champsOffre(c.defaults || {}),
+    champsOffre(c.defaults || {}, { extrait: false }),
     el('div', { class: 'metadata-actions' }, el('button', { class: 'button primary', type: 'submit' }, 'Enregistrer la fiche')));
   form.querySelector('select[name="book_kind"]')?.closest('fieldset')?.remove();   // le genre se choisit par livre
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const f = form.elements; const o = lireOffre(form);
+    const f = form.elements; const o = lireOffre(form); const refus = erreurOffre(o);
+    if (refus) { notify?.(refus); return; }
     const patch = {
       name: f.name.value.trim(), status: f.status.value, contact_name: f.contact_name.value.trim() || null,
       contact_email: f.contact_email.value.trim() || null, notes: f.notes.value.trim() || null,

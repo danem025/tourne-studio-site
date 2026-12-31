@@ -2,7 +2,7 @@
 // Rôle anon seulement, et uniquement via les RPC portal_get, portal_intake_create, portal_intake_submit et
 // portal_set_kind (migration 20261219180000 du moteur). L'envoi du PDF n'est accepté qu'au chemin réservé par la base.
 // Tout texte venu de la base est inséré via textContent.
-import { champsOffre, lireOffre, genreLabel, GENRES } from './offres.js?v=20261219-1';
+import { champsOffre, lireOffre, erreurOffre, genreLabel, GENRES } from './offres.js?v=20261231-1';
 import { MAX_PDF_BYTES, collectBooks, runPool } from './batch-intake.mjs?v=20261211-1';
 
 export const ETATS = {
@@ -15,10 +15,13 @@ export const ETATS = {
 };
 export const ETAPES = { ingest: 'découpe des pages', read: 'lecture des pages', narrate: 'enregistrement des voix',
   check_audio: 'contrôle du son', release: 'mise en forme', publish: 'livraison', smoke: 'vérification finale' };
-export const VIDEO = { prototype: 'Vidéo demandée · en préparation', queued: 'Vidéo en file', running: 'Vidéo en cours',
+export const VIDEO = { prototype: 'Vidéo demandée · en préparation', requested: 'Vidéo demandée', planning: 'Vidéo en préparation',
+  plan_ready: 'Vidéo en préparation', approved: 'Vidéo en préparation', queued: 'Vidéo en file', running: 'Vidéo en cours',
   succeeded: 'Vidéo prête', failed: 'Vidéo : problème', cancelled: 'Vidéo annulée', paused: 'Vidéo en pause' };
 
 export function etat(book) {
+  // Vidéo seule : la voix finie n'est qu'une étape, le livre est prêt quand le film l'est.
+  if (book.audio_wanted === false && book.state === 'ready' && book.video?.state !== 'succeeded') return { label: 'Voix enregistrée', cls: 'running-pill', detail: 'le film vient ensuite' };
   const [label, cls] = ETATS[book.state] || [book.state || '—', ''];
   const detail = book.state === 'running' && ETAPES[book.step] ? ETAPES[book.step] : '';
   return { label, cls, detail };
@@ -27,6 +30,8 @@ export function etat(book) {
 export function messageErreur(message = '') {
   if (message.includes('portal_link_invalid')) return 'Ce lien n’est plus valable. Demandez un nouveau lien à Tourne.';
   if (message.includes('portal_paused')) return 'Les dépôts sont en pause pour votre compte. Contactez Tourne.';
+  if (message.includes('invalid_video_pages')) return 'Extrait : vérifiez les numéros de page.';
+  if (message.includes('no_service')) return 'Choisissez au moins un service.';
   if (message.includes('invalid_bytes')) return 'Fichier trop lourd (50 Mo au plus par PDF).';
   if (message.includes('invalid_filename')) return 'Ce fichier n’est pas un PDF.';
   if (message.includes('source_object_missing')) return 'L’envoi n’est pas arrivé en entier : redéposez le même fichier.';
@@ -143,10 +148,12 @@ export async function demarrer({ createClient, config, root, token }) {
   async function envoyer(ev) {
     ev.preventDefault();
     if (running || !picked.items.length) return;
+    const o = lireOffre($('#upload-form')); const refus = erreurOffre(o);
+    $('#send-message').className = refus ? 'form-message error' : 'form-message'; $('#send-message').textContent = refus;
+    if (refus) return;
     running = true; $('#send').disabled = true;
-    const o = lireOffre($('#upload-form'));
     const opts = { voice_mode: o.voice_mode, with_music: o.with_music, with_ambience: o.with_ambience, with_effects: o.with_effects,
-      book_kind: o.book_kind, video_type: o.video_type };
+      book_kind: o.book_kind, audio: o.audio, video: o.video };
     const counts = { queued: 0, duplicate: 0, skipped: 0, error: 0 };
     const guard = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', guard);
