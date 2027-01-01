@@ -56,3 +56,7 @@ Styles de film (menu « Styles de film », `styles-film.js`) : chaque style de l
 démo, à montrer à un éditeur ; « Présenter » masque le menu et les réglages. Textes : `docs/styles-film/styles.json` du moteur, publié avec
 le Wiki (champ `film_styles`). Vidéos : seau privé `tourne-films`, `demos/<id>.mp4`, déposées depuis la page par un administrateur
 (migration `20270101090000_film_style_demos.sql`). Ne jamais mettre ici une vidéo, une image d'un livre d'éditeur ou un prix.
+
+Coûts (`couts-onglets.js`) : s'ouvre sur « Total payé » (calcul pur `bilan`, testé) : tout l'argent réellement sorti, par
+fournisseur et par mois, sans filtre de service. Un paiement daté dans le futur est « à venir ». Le service « Outils »
+(ChatGPT, Claude) compte dans ce total, jamais dans le coût d'un livre. Base : migration `20270101120000_studio_spend_total.sql` du moteur.

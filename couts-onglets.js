@@ -1,15 +1,16 @@
-// Page « Coûts » en onglets : Résumé, Abonnements, Argent versé, Coûts par livre, Suivi détaillé (ancienne page).
+// Page « Coûts » en onglets : Total payé, Abonnements, Paiements, Consommation, Coûts par livre, Suivi détaillé (ancienne page).
+// « Total payé » répond à « combien j'ai payé en tout » : toujours tous les services, seulement de l'argent réellement sorti.
 // Lit tourne_spend_overview (admin) et écrit via tourne_payment_save / _delete et tourne_subscription_save.
 // Aucune clé de fournisseur ici : les relevés (minutes GitHub, crédit ElevenLabs) sont faits chaque heure par le moteur.
 // Tout texte est inséré via textContent (jamais innerHTML).
 import { montrerCouts } from './couts-suivi.js?v=20261212-1';
 import { repartirCommun } from './service.js?v=20261231-1';
 
-const ONGLETS = [['resume', 'Résumé'], ['abonnements', 'Abonnements'], ['verse', 'Argent versé'], ['livres', 'Coûts par livre'], ['suivi', 'Suivi détaillé']];
+const ONGLETS = [['total', 'Total payé'], ['abonnements', 'Abonnements'], ['verse', 'Paiements'], ['resume', 'Consommation'], ['livres', 'Coûts par livre'], ['suivi', 'Suivi détaillé']];
 const TYPES = { abonnement: 'Abonnement', recharge: 'Recharge de crédit', depassement: 'Dépassement', autre: 'Autre' };
 const OFFRES = { basic: 'Basic', basic_plus: 'Basic+', pro: 'Pro' };
 const ETATS = { succeeded: 'Publié', published: 'Publié', failed: 'Échec', running: 'En cours', queued: 'En file', waiting: 'En attente', prototype: 'Essai', requested: 'Demandé', planning: 'Plan en cours', plan_ready: 'Plan à valider', approved: 'Plan validé', paused: 'En pause', cancelled: 'Annulé' };
-const MEMO = 'tourne-couts-onglet';
+const MEMO = 'tourne-couts-onglet-2';
 
 const usd = (n, max = 2) => (n == null || n === '' ? '—' : Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: max }));
 const nb = (n) => (n == null ? '—' : Math.round(Number(n)).toLocaleString('fr-FR'));
@@ -44,7 +45,7 @@ function jauge(utilise, limite, texte) {
 const tuile = (titre, valeur, ...notes) => el('div', { class: 'cs-tuile' }, el('span', { class: 'cs-tuile-titre' }, titre), el('strong', { class: 'cs-tuile-valeur' }, valeur), ...notes.filter(Boolean).map((n) => el('small', { class: 'cs-muet' }, n)));
 
 // ------------------------------------------------------------------ calculs (purs, testés)
-export const SERVICES = [['tout', 'Tout'], ['audio', 'Livre audio'], ['video', 'Livre animé'], ['commun', 'Commun']];
+export const SERVICES = [['tout', 'Tout'], ['audio', 'Livre audio'], ['video', 'Livre animé'], ['commun', 'Commun'], ['outils', 'Outils']];
 const serviceDe = (d, provider) => ((d.subscriptions || []).find((s) => s.provider === provider) || {}).service || 'audio';
 // Garde seulement les fournisseurs du service choisi (abonnements, paiements, conso) ; les livres gardent leur part.
 export function filtrer(d, service) {
@@ -57,7 +58,43 @@ export function filtrer(d, service) {
   };
   return { ...d, service, subscriptions: (d.subscriptions || []).filter((s) => garde(s.provider)),
     payments: (d.payments || []).filter((p) => garde(p.provider)), engine_usage: (d.engine_usage || []).filter((u) => garde(u.provider)),
-    books: service === 'commun' ? [] : (d.books || []).map(livre).filter((b) => service !== 'video' || Number(b.total_usd) > 0 || b.video_state) };
+    books: ['commun', 'outils'].includes(service) ? [] : (d.books || []).map(livre).filter((b) => service !== 'video' || Number(b.total_usd) > 0 || b.video_state) };
+}
+
+const ROLES = { openai: 'API : lecture des pages, films', anthropic: 'API : qui parle', elevenlabs: 'Voix et sons', fal: 'Essais vidéo IA',
+  github: 'Machines du moteur', supabase: 'Base et fichiers', chatgpt: 'Outil de travail', claude: 'Outil de travail' };
+const dateUTC = (a, m, j) => { const fin = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m, Math.min(j, fin))).toISOString().slice(0, 10); };
+
+// Tout l'argent sorti, tous services confondus : par fournisseur et par type, par mois, et ce qui va être prélevé. Pur, testé.
+export function bilan(d, auj = aujourdhui()) {
+  const subs = d.subscriptions || [];
+  const sub = Object.fromEntries(subs.map((s) => [s.provider, s]));
+  const tous = (d.payments || []).map((p) => ({ ...p, paid_on: String(p.paid_on), montant: Number(p.amount_usd) || 0 }));
+  const payes = tous.filter((p) => p.paid_on <= auj);
+  const f = {}; const mois = {};
+  for (const p of payes) {
+    const x = (f[p.provider] ||= { provider: p.provider, label: sub[p.provider]?.label || p.provider, role: ROLES[p.provider] || '', abonnement: 0, credit: 0, autre: 0, total: 0, mois: {} });
+    const m = p.paid_on.slice(0, 7);
+    x[p.kind === 'abonnement' ? 'abonnement' : p.kind === 'recharge' ? 'credit' : 'autre'] += p.montant;
+    x.total += p.montant; x.mois[m] = (x.mois[m] || 0) + p.montant; mois[m] = (mois[m] || 0) + p.montant;
+  }
+  const fournisseurs = Object.values(f).sort((a, b) => b.total - a.total);
+  const somme = (k) => fournisseurs.reduce((t, x) => t + x[k], 0);
+  // À venir : paiements datés dans le futur, puis prochain renouvellement de chaque abonnement payant.
+  const aVenir = tous.filter((p) => p.paid_on > auj).map((p) => ({ date: p.paid_on, label: sub[p.provider]?.label || p.provider, montant: p.montant, note: p.note || '' }));
+  for (const s of subs) {
+    if (!s.active || !(Number(s.monthly_usd) > 0) || !s.billing_day) continue;
+    const [a, m] = [Number(auj.slice(0, 4)), Number(auj.slice(5, 7)) - 1];
+    let date = dateUTC(a, m, s.billing_day);
+    if (date <= auj) date = dateUTC(a, m + 1, s.billing_day);
+    if (!tous.some((p) => p.provider === s.provider && p.kind === 'abonnement' && p.paid_on > auj)) aVenir.push({ date, label: s.label, montant: Number(s.monthly_usd), note: 'Abonnement mensuel' });
+  }
+  aVenir.sort((a, b) => a.date.localeCompare(b.date));
+  return { total: somme('total'), abonnement: somme('abonnement'), credit: somme('credit'), autre: somme('autre'), fournisseurs, mois,
+    depuis: payes.length ? payes.reduce((a, p) => (p.paid_on < a ? p.paid_on : a), payes[0].paid_on) : null,
+    fixe: subs.filter((s) => s.active).reduce((t, s) => t + (Number(s.monthly_usd) || 0), 0), aVenir, totalAVenir: aVenir.reduce((t, x) => t + x.montant, 0),
+    manquants: subs.filter((s) => s.active && s.monthly_usd == null).map((s) => s.label),
+    gratuits: subs.filter((s) => s.active && Number(s.monthly_usd) === 0 && s.monthly_usd != null && !f[s.provider]).map((s) => s.label) };
 }
 
 // Coût complet de chaque service ce mois : abonnements propres + appels payants mesurés + part du commun.
@@ -108,7 +145,7 @@ export function calculer(d, auj = aujourdhui()) {
   const mois = (d.month_start || auj.slice(0, 8) + '01').slice(0, 7);
   const subs = d.subscriptions || [];
   const sub = Object.fromEntries(subs.map((s) => [s.provider, s]));
-  const pay = d.payments || [];
+  const pay = (d.payments || []).filter((p) => String(p.paid_on) <= auj);   // daté dans le futur = à venir, pas encore payé
   const usage = Object.fromEntries((d.engine_usage || []).map((u) => [u.provider, u]));
   const verse = {}; const verseMois = {};
   for (const p of pay) {
@@ -146,10 +183,34 @@ export function calculer(d, auj = aujourdhui()) {
 }
 
 // ------------------------------------------------------------------ onglets
+const nomMois = (m) => new Date(m + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+function ongletTotal(d, allerA) {
+  const b = bilan(d);
+  const fort = (t) => el('strong', {}, t); const ou = (n) => (n ? usd(n) : '—');
+  const lien = (k, t) => el('button', { type: 'button', class: 'cs-lien-bouton cs-lien-neutre', onclick: () => allerA(k) }, t);
+  const tousMois = Object.keys(b.mois).sort(); const mois = tousMois.slice(-6); const avant = tousMois.slice(0, -6);
+  const avantDe = (o) => avant.reduce((t, m) => t + (o[m] || 0), 0);
+  const nom = (x) => el('span', { class: 'cs-nom' }, fort(x.label), x.role ? el('small', { class: 'cs-muet' }, x.role) : null);
+  return [
+    el('div', { class: 'cs-tuiles cs-kpis' },
+      tuile('Payé en tout', usd(b.total), b.depuis ? `Depuis le ${jour(b.depuis)}, tous services confondus` : 'Aucun paiement noté',
+        b.manquants.length ? `Sans : ${b.manquants.join(', ')}` : null),
+      tuile('Abonnements, par mois', usd(b.fixe), b.manquants.length ? `Sans : ${b.manquants.join(', ')}` : 'Ce qui repart chaque mois'),
+      tuile('À venir', usd(b.totalAVenir), b.aVenir.length ? `Prochain prélèvement : ${jour(b.aVenir[0].date)}` : 'Rien de prévu')),
+    b.manquants.length ? el('div', { class: 'cs-etat cs-etat-alerte', role: 'note' }, el('span', {}, `Pas encore compté : ${b.manquants.join(', ')}. Le prix est à renseigner.`), lien('abonnements', 'Renseigner le prix')) : null,
+    carte('Où est parti l’argent', b.fournisseurs.length ? tableau(['Fournisseur', 'Abonnement', 'Crédits achetés', 'Dépassement', 'Total payé'],
+      b.fournisseurs.map((x) => [nom(x), ou(x.abonnement), ou(x.credit), ou(x.autre), fort(usd(x.total))]),
+      [fort('Total'), fort(usd(b.abonnement)), fort(usd(b.credit)), fort(usd(b.autre)), fort(usd(b.total))]) : muet('Aucun paiement noté.'),
+      b.gratuits.length ? muet(`Gratuit pour l’instant : ${b.gratuits.join(', ')}.`) : null),
+    tousMois.length ? carte('Mois par mois', tableau(['Fournisseur', ...(avant.length ? ['Avant'] : []), ...mois.map(nomMois), 'Total'],
+      b.fournisseurs.map((x) => [x.label, ...(avant.length ? [ou(avantDe(x.mois))] : []), ...mois.map((m) => ou(x.mois[m])), fort(usd(x.total))]),
+      [fort('Total'), ...(avant.length ? [fort(usd(avantDe(b.mois)))] : []), ...mois.map((m) => fort(usd(b.mois[m]))), fort(usd(b.total))])) : null,
+    b.aVenir.length ? carte('Prochains prélèvements', tableau(['Date', 'Fournisseur', 'Montant', 'Note'], b.aVenir.map((x) => [jour(x.date), x.label, fort(usd(x.montant)), x.note]))) : null,
+    el('p', { class: 'cs-muet' }, 'Les abonnements et la facture GitHub se notent seuls. Une recharge de crédit se note dans ', lien('verse', 'Paiements'), '.')].filter(Boolean);
+}
 function ongletResume(d, c) {
   const k = el('div', { class: 'cs-tuiles cs-kpis' },
-    tuile('Argent versé au total', usd(c.totalVerse), `Dont ce mois : ${usd(c.totalVerseMois)}`, c.totalVerse === 0 ? 'Rien n’est encore noté : onglet « Argent versé ».' : null),
-    tuile('Ce mois (estimé)', usd(c.estimeMois), `Abonnements ${usd(c.fixe)} + conso ${usd(c.usageMois)}` + (c.gh.depassement ? ` + GitHub ${usd(c.gh.depassement)}` : ''),
+    tuile('Consommé ce mois (estimé)', usd(c.estimeMois), 'Pas de l’argent en plus : les API puisent dans les crédits déjà payés.', `Abonnements ${usd(c.fixe)} + conso ${usd(c.usageMois)}` + (c.gh.depassement ? ` + GitHub ${usd(c.gh.depassement)}` : ''),
       c.prixInconnus.length ? `Prix à renseigner : ${c.prixInconnus.join(', ')}` : null),
     tuile('Coût moyen d’un livre publié', usd(c.moyennePublie, 3), `${c.publies.length} livre(s) publié(s) par le moteur`));
   const lignes = [];
@@ -179,7 +240,7 @@ function ongletResume(d, c) {
     const u = c.usage[p];
     lignes.push(carte(titre,
       el('p', {}, u ? `Ce mois : ${usd(u.month_usd, 3)} (${nb(u.month_calls || 0)} appels). Depuis le début : ${usd(u.all_usd, 3)}.` : 'Pas encore utilisé par le moteur.'),
-      muet(`Versé au total : ${usd(c.verse[p] || 0)}` + '. Crédit prépayé : noter chaque recharge dans « Argent versé ».'),
+      muet(`Versé au total : ${usd(c.verse[p] || 0)}` + '. Crédit prépayé : noter chaque recharge dans « Paiements ».'),
       el('a', { href: lien, target: '_blank', rel: 'noopener noreferrer' }, 'Solde chez le fournisseur')));
   }
   // Supabase
@@ -188,7 +249,7 @@ function ongletResume(d, c) {
     s.storage_bytes != null ? jauge(Number(s.storage_bytes) / 1048576, lim, `Fichiers : ${mo(s.storage_bytes)} sur ${nb(lim)} Mo (${nb(s.storage_files)} fichiers).`) : null,
     s.db_bytes != null ? jauge(Number(s.db_bytes) / 1048576, 500, `Base : ${mo(s.db_bytes)} sur 500 Mo.`) : null,
     muet(c.sub.supabase?.plan === 'Gratuit' ? 'Plan gratuit. Au-delà de 1 Go de fichiers, il faudra le plan Pro (25 $ par mois).' : `Plan ${c.sub.supabase?.plan || '—'}.`)));
-  return [k, carteComparaison(d.brut || d, d.service), lignes.length ? el('div', { class: 'cs-grille' }, lignes) : muet('Aucun fournisseur dans ce service.')];
+  return [k, d.service === 'outils' ? null : carteComparaison(d.brut || d, d.service), lignes.length ? el('div', { class: 'cs-grille' }, lignes) : muet('Rien de mesuré ici : voir « Total payé ».')].filter(Boolean);
 }
 
 function topWorkflows(r) {
@@ -259,7 +320,7 @@ function ongletVerse(d, c, ctx) {
       const { error } = await ctx.supabase.rpc('tourne_payment_delete', { p_id: p.id });
       if (error) { sup.textContent = 'Erreur'; return; } ctx.recharger();
     });
-    return [jour(p.paid_on), nom[p.provider] || p.provider, TYPES[p.kind] || p.kind, el('strong', {}, usd(p.amount_usd)), p.note || '', sup];
+    return [jour(p.paid_on) + (String(p.paid_on) > aujourdhui() ? ' (à venir)' : ''), nom[p.provider] || p.provider, TYPES[p.kind] || p.kind, el('strong', {}, usd(p.amount_usd)), p.note || '', sup];
   });
   const parFournisseur = Object.entries(c.verse).sort((a, b) => b[1] - a[1]);
   return [carte('Noter un paiement', muet('Tout ce que vous payez : abonnement, recharge de crédit, dépassement GitHub… Le total se met à jour tout de suite.'), f),
@@ -280,8 +341,8 @@ function ongletLivres(d, c) {
 
 export async function montrerCoutsOnglets(racine, { supabase, service: choisi } = {}) {
   racine.classList.add('cs-page');
-  let actif = new URLSearchParams(location.search).get('onglet') || (() => { try { return localStorage.getItem(MEMO); } catch { return null; } })() || 'resume';
-  if (!ONGLETS.some(([k]) => k === actif)) actif = 'resume';
+  let actif = new URLSearchParams(location.search).get('onglet') || (() => { try { return localStorage.getItem(MEMO); } catch { return null; } })() || 'total';
+  if (!ONGLETS.some(([k]) => k === actif)) actif = 'total';
   const nav = el('div', { class: 'cs-onglets', role: 'tablist', 'aria-label': 'Sections des coûts' });
   const filtre = el('div', { class: 'cs-filtre', role: 'group', 'aria-label': 'Service' });
   let service = choisi || 'tout';   // part toujours du choix global du Studio (Tout / Audio / Vidéo) ; « Commun » se choisit ici
@@ -305,7 +366,7 @@ export async function montrerCoutsOnglets(racine, { supabase, service: choisi } 
       b.addEventListener('click', () => { service = k; afficher(); });
       return b;
     }));
-    filtre.hidden = actif === 'suivi';
+    filtre.hidden = actif === 'suivi' || actif === 'total';
     if (actif === 'suivi') { corps.replaceChildren(); await montrerCouts(corps, { supabase }); corps.classList.remove('cs-page'); return; }
     if (!donnees) {
       corps.replaceChildren(muet('Chargement…'));
@@ -319,7 +380,8 @@ export async function montrerCoutsOnglets(racine, { supabase, service: choisi } 
     const vues = { ...filtrer(donnees, service), brut: donnees };
     const c = calculer(vues);
     // Le formulaire de paiement propose toujours tous les fournisseurs.
-    const vue = actif === 'abonnements' ? ongletAbonnements(vues, c, ctx) : actif === 'verse' ? ongletVerse({ ...vues, subscriptions: donnees.subscriptions }, c, ctx) : actif === 'livres' ? ongletLivres(vues, c) : ongletResume(vues, c);
+    const allerA = (k) => { actif = k; afficher(); };
+    const vue = actif === 'total' ? ongletTotal(donnees, allerA) : actif === 'abonnements' ? ongletAbonnements(vues, c, ctx) : actif === 'verse' ? ongletVerse({ ...vues, subscriptions: donnees.subscriptions }, c, ctx) : actif === 'livres' ? ongletLivres(vues, c) : ongletResume(vues, c);
     corps.replaceChildren(...[vue].flat());
   }
   await afficher();

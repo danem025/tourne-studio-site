@@ -1114,7 +1114,7 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   if(view==='effets')import('./effets.js?v=20261229-1').then(m=>m.montrerEffets($('#view-effets'),{supabase})).catch(()=>{$('#view-effets').textContent='Effets indisponibles pour le moment.';});
   if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
   if(view==='prix')import('./prix.js?v=20261231-1').then(m=>m.montrerPrix($('#view-prix'),{supabase,notify,surChange:g=>{grille=g;}})).catch(()=>{$('#view-prix').textContent='Prix indisponibles pour le moment.';});
-  if(view==='couts')import('./couts-onglets.js?v=20261231-1').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
+  if(view==='couts')import('./couts-onglets.js?v=20270101-1').then(m=>m.montrerCoutsOnglets($('#view-couts'),{supabase,service})).catch(()=>{$('#view-couts').textContent='Coûts indisponible pour le moment.';});
   updateStudioHistory(view,{bookId,mode:historyMode});
   window.scrollTo({top:0,behavior:'smooth'});
 }
