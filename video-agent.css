@@ -47,3 +47,5 @@
 .va-avis.conseil{background:var(--brand-soft);color:var(--brand-ink)}
 .va-avis.non{background:var(--warn-soft);color:var(--warn)}
 .va-edition span small{display:block}
+.va-planches{display:grid;gap:12px;align-content:start}
+.va-planches .va-image{position:relative;top:auto}

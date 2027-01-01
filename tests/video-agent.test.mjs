@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actions, avisStyle, changer, DECORS, duree, GESTES, libelle, mot, muette, pagesDe, phraseCadre, phraseGeste, phraseMoment, styleDe } from '../video-agent.js';
+import { actions, avisStyle, changer, changerCase, DECORS, duree, GESTES, libelle, mot, muette, pagesDe, phraseCadre, phraseCase, phraseGeste, phraseMoment, styleDe } from '../video-agent.js';
 
 const plan = { personnages: [{ id: 'loup', nom: 'Loup' }, { id: 'dino', nom: 'bébé Dino' }],
   gestes: [{ qui: 'loup', geste: 'reculer', mot: 2, force: 2 }], cadrages: [{ mot: 0, sujets: ['loup', 'dino'], taille: 'moyen' }] };
@@ -56,4 +56,12 @@ test('le décor vivant se lit en phrases, et se retire sans rien mélanger', () 
   assert.equal(phraseMoment(p, mots, p.moments[1]), '« vraiment » : Loup se crispe');
   assert.deepEqual(changer(p, 'decor', 0, null).decor.map((d) => d.id), ['feu']);
   assert.equal(Object.keys(DECORS).length, 8);
+});
+test('une planche de BD se lit case par case, et un geste se change sans toucher l’original', () => {
+  const c = { geste: 'penche', effets: [{ quoi: 'lueur' }], bulles: [{ mot: 0, sorte: 'parole' }, { mot: 4, sorte: 'parole' }, { mot: -1, sorte: 'bruit' }] };
+  assert.equal(phraseCase(c, 0), 'Case 1 : 2 bulles, le personnage se penche, lueur');
+  assert.equal(phraseCase({ geste: 'aucun', effets: [], bulles: [] }, 2), 'Case 3 : sans texte');
+  const p = { ...plan, bd: [{ page: 4, plan: { cases: [c] } }] };
+  assert.equal(changerCase(p, 0, 0, 'aucun').bd[0].plan.cases[0].geste, 'aucun');
+  assert.equal(p.bd[0].plan.cases[0].geste, 'penche');
 });

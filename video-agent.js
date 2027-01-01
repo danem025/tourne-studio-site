@@ -26,6 +26,16 @@ export const AIRS = {
   pluie: 'la pluie', neige: 'la neige', lucioles: 'des lucioles', bulles: 'des bulles',
 };
 
+// Style « BD animée » : un geste au plus et des effets par case (mêmes mots que engine/anime/bd.py).
+export const GESTES_BD = {
+  aucun: 'personne ne bouge', souffle: 'respire', tourne: 'tourne la tête', penche: 'se penche', joie: 'sursaute de joie', recule: 'recule, étonné',
+  cri: 'crie', vole: 'flotte', marche: 'marche', boude: 'boude',
+};
+export const EFFETS_BD = {
+  etincelles: 'étincelles', lueur: 'lueur', rayons: 'rayons de soleil', eau: 'eau qui ondule', lucioles: 'lucioles', tourbillon: 'tourbillon',
+  secousse: 'secousse', pluie: 'pluie', neige: 'neige',
+};
+
 const LIBELLES = {
   requested: ['Demandé', 'L’agent regarde chaque double page et propose un plan. Tu le liras avant que le film soit fabriqué.'],
   planning: ['L’agent prépare son plan', 'Environ 30 secondes par double page. Tu peux fermer cette page, le travail continue.'],
@@ -100,6 +110,18 @@ export function phraseMoment(plan, mots, m) {
   const d = (plan?.decor || []).find((x) => x.id === m.cible);
   return `« ${mot(mots, m.mot)} » : ${d ? `${nomDecor(d)}, plus fort` : `${nomDe(plan, m.cible)} se crispe`}`;
 }
+export function phraseCase(c, i) {
+  const n = (c.bulles || []).filter((b) => b.mot >= 0 && b.sorte !== 'bruit').length;
+  const suite = [n ? `${n} bulle${n > 1 ? 's' : ''}` : 'sans texte', c.geste && c.geste !== 'aucun' ? `le personnage ${GESTES_BD[c.geste] || c.geste}` : '',
+    ...(c.effets || []).map((e) => EFFETS_BD[e.quoi] || e.quoi)];
+  return `Case ${i + 1} : ${suite.filter(Boolean).join(', ')}`;
+}
+// Copie du plan avec le geste d'une case changé.
+export function changerCase(plan, planche, i, geste) {
+  const p = JSON.parse(JSON.stringify(plan));
+  p.bd[planche].plan.cases[i].geste = geste;
+  return p;
+}
 export function pagesDe(plans) { return (plans || []).reduce((n, x) => n + (x.pages || []).length, 0); }
 export function dollars(n) { return Number(n || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: n < 0.1 ? 3 : 2 }); }
 export function duree(s) { const t = Math.round(Number(s || 0)); return `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')}`; }
@@ -130,9 +152,21 @@ function image(x, tableau) {
   return boite;
 }
 
+// Une planche de BD et ses cases, numérotées dans l'ordre du film (mesures en millièmes de la largeur).
+function planche(q) {
+  const H = q.plan.H || 1410;
+  const boite = el('div', { class: 'va-image' }, el('img', { src: adresseSure(q.image), alt: `Planche ${q.page}`, loading: 'lazy' }));
+  (q.plan.cases || []).forEach((c, i) => {
+    const b = c.boite; const n = el('span', { class: 'va-boite' }, el('b', {}, String(i + 1)));
+    n.style.left = `${b[0] / 10}%`; n.style.top = `${(b[1] / H) * 100}%`; n.style.width = `${(b[2] - b[0]) / 10}%`; n.style.height = `${((b[3] - b[1]) / H) * 100}%`;
+    n.style.setProperty('--c', COULEURS[i % COULEURS.length]); boite.append(n);
+  });
+  return boite;
+}
+
 function carte(x, ctx) {
   const n = el('article', { class: `va-carte${x.etat === 'valide' ? ' valide' : ''}`, 'data-double': x.double });
-  let plan = x.plan; let ouvert = false; const tableau = ctx.style === 'tableau';
+  let plan = x.plan; let ouvert = false; const tableau = ctx.style === 'tableau'; const bd = ctx.style === 'bd-animee';
   const enregistrer = async (nouveau, valide) => {
     const r = await ctx.rpc('tourne_anime_corriger', { p_book: ctx.book, p_double: x.double, p_plan: nouveau, p_valide: valide });
     if (!r) return;
@@ -168,11 +202,15 @@ function carte(x, ctx) {
         el('span', {}, phraseMoment(plan, x.mots, m), m.pourquoi ? el('small', {}, m.pourquoi) : null), retirer('moments', i, phraseMoment(plan, x.mots, m)))))) : null,
     ];
   };
+  const cases = () => (plan.bd?.length ? plan.bd.map((q, k) => el('div', {}, el('h5', {}, `Planche ${q.page}`), el('ul', {}, q.plan.cases.map((c, i) => el('li', { class: ouvert ? 'va-edition' : '' },
+    el('span', {}, phraseCase(c, i)), ouvert && c.qui?.length ? choix(Object.entries(GESTES_BD), c.geste, (v) => enregistrer(changerCase(plan, k, i, v), false), `Geste de la case ${i + 1}`) : null)))))
+    : el('p', { class: 'muted' }, 'Les cases seront lues au moment de fabriquer le film.'));
+  const vues = () => (bd && plan?.bd?.length ? el('div', { class: 'va-planches' }, plan.bd.map(planche)) : image(x, tableau));
   function dessiner() {
     n.className = `va-carte${x.etat === 'valide' ? ' valide' : ''}`;
     const titre = el('header', {}, el('h4', {}, `Pages ${x.pages.join(' et ')}`),
       el('span', { class: `va-etat ${x.etat}` }, { a_faire: 'L’agent y travaille', a_voir: 'À relire', valide: 'Validée' }[x.etat]));
-    if (!plan || x.etat === 'a_faire') { n.replaceChildren(titre, plan ? image(x, tableau) : el('p', { class: 'muted' }, 'Le plan arrive.')); return; }
+    if (!plan || x.etat === 'a_faire') { n.replaceChildren(titre, plan ? vues() : el('p', { class: 'muted' }, 'Le plan arrive.')); return; }
     const champ = el('input', { type: 'text', maxlength: '400', placeholder: 'Exemple : le loup doit reculer quand le T-Rex rugit', 'aria-label': 'Ce que l’agent doit changer' });
     const refaire = el('form', { class: 'va-refaire' }, champ, el('button', { type: 'submit', class: 'button secondary' }, 'Demander à l’agent'));
     refaire.addEventListener('submit', async (e) => {
@@ -180,14 +218,14 @@ function carte(x, ctx) {
       if (!champ.value.trim()) { champ.focus(); return; }
       if (await ctx.rpc('tourne_anime_refaire', { p_book: ctx.book, p_double: x.double, p_consigne: champ.value.trim() })) ctx.relire();
     });
-    n.replaceChildren(titre, image(x, tableau), el('div', { class: 'va-plan' },
+    n.replaceChildren(titre, vues(), el('div', { class: 'va-plan' },
       el('p', { class: 'va-resume' }, plan.resume || ''),
-      tableau ? vivant() : el('div', {}, el('h5', {}, 'Ce qui bouge'), plan.gestes.length ? el('ul', {}, plan.gestes.map(ligneGeste)) : el('p', { class: 'muted' }, 'Rien ne bouge, seulement la caméra.')),
-      el('div', {}, el('h5', {}, 'La caméra'), el('ul', {}, plan.cadrages.map(ligneCadre))),
+      bd ? cases() : tableau ? vivant() : el('div', {}, el('h5', {}, 'Ce qui bouge'), plan.gestes.length ? el('ul', {}, plan.gestes.map(ligneGeste)) : el('p', { class: 'muted' }, 'Rien ne bouge, seulement la caméra.')),
+      bd ? null : el('div', {}, el('h5', {}, 'La caméra'), el('ul', {}, plan.cadrages.map(ligneCadre))),
       ctx.peut ? el('div', { class: 'va-actions' },
         el('button', { type: 'button', class: x.etat === 'valide' ? 'button secondary' : 'button primary', onclick: () => enregistrer(null, x.etat !== 'valide') }, x.etat === 'valide' ? 'Rouvrir' : 'Valider ces pages'),
-        el('button', { type: 'button', class: 'button secondary', 'aria-expanded': String(ouvert), onclick: () => { ouvert = !ouvert; dessiner(); } }, ouvert ? 'Fermer les réglages' : 'Corriger à la main'),
-        ouvert && !tableau && plan.personnages.length ? el('button', { type: 'button', class: 'button secondary', onclick: () => enregistrer(changer(plan, 'gestes', -1, { qui: plan.personnages[0].id, geste: 'parler', mot: 0, mot_fin: -1, cote: 'aucun', force: 2, pourquoi: '' }), false) }, 'Ajouter un geste') : null) : null,
+        bd && !plan.bd?.length ? null : el('button', { type: 'button', class: 'button secondary', 'aria-expanded': String(ouvert), onclick: () => { ouvert = !ouvert; dessiner(); } }, ouvert ? 'Fermer les réglages' : 'Corriger à la main'),
+        ouvert && !tableau && !bd && plan.personnages.length ? el('button', { type: 'button', class: 'button secondary', onclick: () => enregistrer(changer(plan, 'gestes', -1, { qui: plan.personnages[0].id, geste: 'parler', mot: 0, mot_fin: -1, cote: 'aucun', force: 2, pourquoi: '' }), false) }, 'Ajouter un geste') : null) : null,
       ctx.peut ? refaire : null));
   }
   dessiner();
