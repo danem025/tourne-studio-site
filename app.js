@@ -1109,7 +1109,7 @@ function showView(view,{bookId=activeBookId,historyMode='push'}={}) {
   if(view==='logs')renderLogs();
   if(view==='clients')montrerClients($('#view-clients'),{supabase,books,notify,etat:b=>stageFor(b.status),ouvrirLivre:id=>{showView('book',{bookId:id});renderBookDetail(id);},deposer:id=>openUpload(id)});
   if(view!=='clients'&&new URL(window.location.href).searchParams.has('client')){const u=new URL(window.location.href);u.searchParams.delete('client');u.searchParams.delete('onglet');window.history.replaceState(window.history.state,'',u);}
-  if(view==='styles')import('./styles-film.js?v=20270101-1').then(m=>m.montrerStylesFilm($('#view-styles'),{supabase,notify})).catch(()=>{$('#view-styles').textContent='Styles indisponibles pour le moment.';});
+  if(view==='styles')import('./styles-film.js?v=20270101-2').then(m=>m.montrerStylesFilm($('#view-styles'),{supabase,notify})).catch(()=>{$('#view-styles').textContent='Styles indisponibles pour le moment.';});
   else document.body.classList.remove('presentation');
   if(view==='effets')import('./effets.js?v=20261229-1').then(m=>m.montrerEffets($('#view-effets'),{supabase})).catch(()=>{$('#view-effets').textContent='Effets indisponibles pour le moment.';});
   if(view==='wiki')import('./wiki.js?v=20261212-2').then(m=>m.montrerWiki($('#view-wiki'),{supabase})).catch(()=>{$('#view-wiki').textContent='Wiki indisponible pour le moment.';});
