@@ -606,3 +606,7 @@ body.presentation .main-content{margin:0 auto;max-width:1360px}
 .cs-page .cs-table tfoot td{font-variant-numeric:tabular-nums}
 .cs-onglet-corps{margin-top:16px}
 @media(max-width:600px){.cs-nom{justify-items:end;text-align:right;min-width:0}}
+.style-idees{margin-top:32px}.style-idees>h2{margin:0 0 4px;font-size:20px;color:var(--ink)}.style-idees>.muted{margin:0 0 14px}
+.style-idee{max-width:900px;border:1px dashed #c3ccc4;border-radius:16px;padding:18px 20px}.style-idee+.style-idee{margin-top:14px}
+.style-idee h3{margin:0 0 4px;font-size:18px;color:var(--ink)}.style-idee p{margin:0 0 8px;font-size:15px;line-height:1.55;color:var(--ink-2)}.style-idee p:last-child{margin:0}
+.style-idee .style-accroche{font-weight:600;color:var(--ink)}

@@ -24,6 +24,12 @@ export function stylesDe(doc) {
     .map((s) => ({ ...s, chemin: `demos/${s.id}.mp4` }));
 }
 
+// Idées mises de côté par Dany : pas une offre, donc sans vidéo et jamais montrées en présentation.
+export function ideesDe(doc) {
+  const liste = doc?.film_styles?.a_travailler;
+  return (Array.isArray(liste) ? liste : []).filter((s) => s?.id && s.nom);
+}
+
 // Message si le fichier choisi ne convient pas, sinon ''.
 export function refusVideo(f) {
   if (!f) return 'Choisissez une vidéo.';
@@ -73,6 +79,15 @@ function carte(s, { supabase, notify }) {
         bloc('Idéal pour', s.ideal), bloc('Moins adapté à', s.moins_adapte))));
 }
 
+function idees(liste) {
+  if (!liste.length) return null;
+  return el('section', { class: 'style-idees prive', 'aria-labelledby': 'style-idees-titre' },
+    el('h2', { id: 'style-idees-titre' }, 'À bosser plus tard'),
+    el('p', { class: 'muted' }, 'Réservé au Studio : « Présenter » cache cette partie.'),
+    liste.map((s) => el('article', { class: 'style-idee', 'aria-label': s.nom }, el('h3', {}, s.nom), el('p', { class: 'style-accroche' }, s.accroche || ''),
+      el('p', {}, s.explication || ''), s.suite ? el('p', {}, el('strong', {}, 'Pour reprendre : '), s.suite) : null)));
+}
+
 // Mode présentation : plein écran si le navigateur veut bien, sinon simple page sans menu. Échap ou « Quitter » en sort.
 export function quitterPresentation() {
   document.body.classList.remove('presentation');
@@ -98,8 +113,8 @@ function ecouter() {
 export async function montrerStylesFilm(racine, { supabase, notify }) {
   racine.replaceChildren(el('p', { class: 'wiki-muet' }, 'Chargement…'));
   ecouter();
-  let styles = [];
-  try { const { data } = await supabase.rpc('tourne_wiki_get'); styles = stylesDe(data); } catch { styles = []; }
+  let styles = []; let plusTard = [];
+  try { const { data } = await supabase.rpc('tourne_wiki_get'); styles = stylesDe(data); plusTard = ideesDe(data); } catch { styles = []; }
   const montrer = el('button', { type: 'button', class: 'button primary prive' }, 'Présenter');
   montrer.addEventListener('click', presenter);
   const quitter = el('button', { type: 'button', class: 'button secondary style-quitter' }, 'Quitter');
@@ -108,5 +123,5 @@ export async function montrerStylesFilm(racine, { supabase, notify }) {
     el('p', { class: 'muted' }, 'Le style se choisit pour tout le livre, selon ses illustrations.')), styles.length ? montrer : null, quitter);
   racine.replaceChildren(entete, styles.length
     ? el('div', { class: 'style-liste' }, styles.map((s) => carte(s, { supabase, notify })))
-    : el('div', { class: 'wiki-carte' }, el('p', {}, 'Styles indisponibles pour le moment : ils arrivent avec le Wiki après la prochaine publication du moteur.')));
+    : el('div', { class: 'wiki-carte' }, el('p', {}, 'Styles indisponibles pour le moment : ils arrivent avec le Wiki après la prochaine publication du moteur.')), idees(plusTard) || '');
 }
