@@ -37,3 +37,13 @@
 @media(min-width:1180px){.va-carte{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 20px}.va-carte header{grid-column:1/-1}}
 @media(max-width:700px){.va-boite b{font-size:10px;padding:0 4px;max-width:110px}.va-carte{padding:12px}}
 @media(min-width:1180px){.va-image{position:sticky;top:16px}}
+.va-choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.va-style{display:grid;align-content:start;gap:6px;padding:14px;text-align:left;font:inherit;font-size:14px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.va-style:disabled{cursor:default}
+.va-style strong{font-size:15px;color:var(--ink)}
+.va-style small{font-size:12px;color:var(--muted)}
+.va-style.choisi{border-color:var(--video);box-shadow:0 0 0 1px var(--video)}
+.va-avis{justify-self:start;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--line-2);color:var(--ink-2)}
+.va-avis.conseil{background:var(--brand-soft);color:var(--brand-ink)}
+.va-avis.non{background:var(--warn-soft);color:var(--warn)}
+.va-edition span small{display:block}

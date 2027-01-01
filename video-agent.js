@@ -16,6 +16,16 @@ const FORCES = { 1: 'un peu', 2: 'normal', 3: 'fort' };
 const TAILLES = { large: 'toute la page', moyen: 'plan moyen', serre: 'de près' };
 const COULEURS = ['#e5484d', '#0b7bd3', '#8e4ec6', '#2b9a66', '#d97a00', '#c2298a', '#0797b9', '#6f6e77', '#5746af'];
 
+// Style « tableau vivant » : ce que le décor sait faire (mêmes mots que engine/anime/directeur.py).
+export const DECORS = {
+  feu: 'les flammes dansent', eau: 'l’eau ondule et brille', feuillage: 'le vent passe dedans', tissu: 'le tissu flotte',
+  fumee: 'la fumée monte', nuages: 'les nuages glissent', lueur: 'la lumière palpite', eclair: 'l’éclair flashe',
+};
+export const AIRS = {
+  braises: 'des braises qui montent', feuilles: 'des feuilles qui tombent', petales: 'des pétales', poussiere: 'une poussière de lumière',
+  pluie: 'la pluie', neige: 'la neige', lucioles: 'des lucioles', bulles: 'des bulles',
+};
+
 const LIBELLES = {
   requested: ['Demandé', 'L’agent regarde chaque double page et propose un plan. Tu le liras avant que le film soit fabriqué.'],
   planning: ['L’agent prépare son plan', 'Environ 30 secondes par double page. Tu peux fermer cette page, le travail continue.'],
@@ -32,6 +42,7 @@ const REFUS = {
   bad_state: 'L’état a changé entre-temps. La page vient d’être mise à jour.',
   plans_to_check: 'Il reste des doubles pages à valider.',
   credential_unavailable: 'La machine n’a pas pu être réveillée. Réessaie dans un moment.',
+  unknown_style: 'Ce style n’a pas encore été jugé pour ce livre.',
   too_many: 'Trop de demandes à l’agent aujourd’hui.',
 };
 
@@ -69,8 +80,25 @@ export function changer(plan, quoi, i, valeurs) {
   if (valeurs === null) p[quoi].splice(i, 1);
   else if (i === -1) p[quoi].push(valeurs);
   else Object.assign(p[quoi][i], valeurs);
-  p[quoi].sort((a, b) => a.mot - b.mot);
+  if (p[quoi].every((x) => 'mot' in x)) p[quoi].sort((a, b) => a.mot - b.mot);
   return p;
+}
+// Style en vigueur : le choix de Dany, sinon le conseil de l'agent. « » quand aucun style ne convient et que rien n'est choisi.
+export function styleDe(production) {
+  const avis = production?.deliverables?.style; const choisi = production?.settings?.style;
+  if (choisi) return choisi;
+  return avis ? avis.conseil || '' : 'marionnettes';
+}
+export function avisStyle(s, conseil) {
+  if (!s.lues) return 'Pas encore jugé';
+  if (s.id === conseil) return 'Conseillé pour ce livre';
+  if (s.convient) return 'Possible';
+  return s.ratees ? `Ne convient pas : ${s.ratees} double${s.ratees > 1 ? 's' : ''} page${s.ratees > 1 ? 's' : ''} sur ${s.lues} serai${s.ratees > 1 ? 'en' : ''}t mal rendue${s.ratees > 1 ? 's' : ''}` : 'Ne convient pas';
+}
+export function nomDecor(d) { const n = String(d.id || d.quoi).replace(/_+/g, ' ').trim(); return n.charAt(0).toUpperCase() + n.slice(1); }
+export function phraseMoment(plan, mots, m) {
+  const d = (plan?.decor || []).find((x) => x.id === m.cible);
+  return `« ${mot(mots, m.mot)} » : ${d ? `${nomDecor(d)}, plus fort` : `${nomDe(plan, m.cible)} se crispe`}`;
 }
 export function pagesDe(plans) { return (plans || []).reduce((n, x) => n + (x.pages || []).length, 0); }
 export function dollars(n) { return Number(n || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: n < 0.1 ? 3 : 2 }); }
@@ -89,7 +117,7 @@ function choix(options, valeur, change, nom) {
   return s;
 }
 
-function image(x) {
+function image(x, tableau) {
   const H = x.hauteur || 750; const p = x.plan || {};
   const boite = el('div', { class: 'va-image' }, el('img', { src: adresseSure(x.image), alt: `Double page ${x.pages.join(' et ')}`, loading: 'lazy' }));
   const pose = (b, cl, couleur, texte) => {
@@ -97,13 +125,14 @@ function image(x) {
     n.style.left = `${b[0] / 15}%`; n.style.top = `${(b[1] / H) * 100}%`; n.style.width = `${(b[2] - b[0]) / 15}%`; n.style.height = `${((b[3] - b[1]) / H) * 100}%`;
     n.style.setProperty('--c', couleur); boite.append(n);
   };
-  (p.personnages || []).forEach((c, i) => pose(c.boite, 'va-boite', COULEURS[i % COULEURS.length], c.nom));
+  if (tableau) (p.decor || []).forEach((d, i) => pose(d.boite, 'va-boite', COULEURS[i % COULEURS.length], nomDecor(d)));
+  else (p.personnages || []).forEach((c, i) => pose(c.boite, 'va-boite', COULEURS[i % COULEURS.length], c.nom));
   return boite;
 }
 
 function carte(x, ctx) {
   const n = el('article', { class: `va-carte${x.etat === 'valide' ? ' valide' : ''}`, 'data-double': x.double });
-  let plan = x.plan; let ouvert = false;
+  let plan = x.plan; let ouvert = false; const tableau = ctx.style === 'tableau';
   const enregistrer = async (nouveau, valide) => {
     const r = await ctx.rpc('tourne_anime_corriger', { p_book: ctx.book, p_double: x.double, p_plan: nouveau, p_valide: valide });
     if (!r) return;
@@ -126,11 +155,24 @@ function carte(x, ctx) {
       choix(Object.entries(TAILLES), c.taille, (v) => enregistrer(changer(plan, 'cadrages', i, { taille: v }), false), 'Cadrage'),
       i > 0 ? el('button', { type: 'button', class: 'text-button va-retirer', onclick: () => enregistrer(changer(plan, 'cadrages', i, null), false) }, 'Retirer') : null);
   };
+  const retirer = (quoi, i, nom) => (ouvert ? el('button', { type: 'button', class: 'text-button va-retirer', 'aria-label': `Retirer : ${nom}`, onclick: () => enregistrer(changer(plan, quoi, i, null), false) }, 'Retirer') : null);
+  const vivant = () => {
+    const decor = plan.decor || []; const airs = plan.ambiances || []; const moments = plan.moments || [];
+    return [
+      el('div', {}, el('h5', {}, 'Ce qui vit dans le décor'), decor.length || airs.length ? el('ul', {},
+        decor.map((d, i) => el('li', { class: ouvert ? 'va-edition' : '' }, el('span', {}, `${nomDecor(d)} : ${DECORS[d.quoi] || d.quoi}`),
+          ouvert ? choix(Object.entries(FORCES), d.force, (v) => enregistrer(changer(plan, 'decor', i, { force: Number(v) }), false), 'Force') : null, retirer('decor', i, nomDecor(d)))),
+        airs.map((a, i) => el('li', { class: ouvert ? 'va-edition' : '' }, el('span', {}, `Dans l’air : ${AIRS[a.quoi] || a.quoi}${a.page === 'toute' ? '' : `, page de ${a.page}`}`), retirer('ambiances', i, a.quoi))))
+        : el('p', { class: 'muted' }, 'Décor calme : une lumière douce et la caméra.')),
+      moments.length ? el('div', {}, el('h5', {}, 'Les temps forts'), el('ul', {}, moments.map((m, i) => el('li', { class: ouvert ? 'va-edition' : '' },
+        el('span', {}, phraseMoment(plan, x.mots, m), m.pourquoi ? el('small', {}, m.pourquoi) : null), retirer('moments', i, phraseMoment(plan, x.mots, m)))))) : null,
+    ];
+  };
   function dessiner() {
     n.className = `va-carte${x.etat === 'valide' ? ' valide' : ''}`;
     const titre = el('header', {}, el('h4', {}, `Pages ${x.pages.join(' et ')}`),
       el('span', { class: `va-etat ${x.etat}` }, { a_faire: 'L’agent y travaille', a_voir: 'À relire', valide: 'Validée' }[x.etat]));
-    if (!plan || x.etat === 'a_faire') { n.replaceChildren(titre, plan ? image(x) : el('p', { class: 'muted' }, 'Le plan arrive.')); return; }
+    if (!plan || x.etat === 'a_faire') { n.replaceChildren(titre, plan ? image(x, tableau) : el('p', { class: 'muted' }, 'Le plan arrive.')); return; }
     const champ = el('input', { type: 'text', maxlength: '400', placeholder: 'Exemple : le loup doit reculer quand le T-Rex rugit', 'aria-label': 'Ce que l’agent doit changer' });
     const refaire = el('form', { class: 'va-refaire' }, champ, el('button', { type: 'submit', class: 'button secondary' }, 'Demander à l’agent'));
     refaire.addEventListener('submit', async (e) => {
@@ -138,18 +180,31 @@ function carte(x, ctx) {
       if (!champ.value.trim()) { champ.focus(); return; }
       if (await ctx.rpc('tourne_anime_refaire', { p_book: ctx.book, p_double: x.double, p_consigne: champ.value.trim() })) ctx.relire();
     });
-    n.replaceChildren(titre, image(x), el('div', { class: 'va-plan' },
+    n.replaceChildren(titre, image(x, tableau), el('div', { class: 'va-plan' },
       el('p', { class: 'va-resume' }, plan.resume || ''),
-      el('div', {}, el('h5', {}, 'Ce qui bouge'), plan.gestes.length ? el('ul', {}, plan.gestes.map(ligneGeste)) : el('p', { class: 'muted' }, 'Rien ne bouge, seulement la caméra.')),
+      tableau ? vivant() : el('div', {}, el('h5', {}, 'Ce qui bouge'), plan.gestes.length ? el('ul', {}, plan.gestes.map(ligneGeste)) : el('p', { class: 'muted' }, 'Rien ne bouge, seulement la caméra.')),
       el('div', {}, el('h5', {}, 'La caméra'), el('ul', {}, plan.cadrages.map(ligneCadre))),
       ctx.peut ? el('div', { class: 'va-actions' },
         el('button', { type: 'button', class: x.etat === 'valide' ? 'button secondary' : 'button primary', onclick: () => enregistrer(null, x.etat !== 'valide') }, x.etat === 'valide' ? 'Rouvrir' : 'Valider ces pages'),
         el('button', { type: 'button', class: 'button secondary', 'aria-expanded': String(ouvert), onclick: () => { ouvert = !ouvert; dessiner(); } }, ouvert ? 'Fermer les réglages' : 'Corriger à la main'),
-        ouvert && plan.personnages.length ? el('button', { type: 'button', class: 'button secondary', onclick: () => enregistrer(changer(plan, 'gestes', -1, { qui: plan.personnages[0].id, geste: 'parler', mot: 0, mot_fin: -1, cote: 'aucun', force: 2, pourquoi: '' }), false) }, 'Ajouter un geste') : null) : null,
+        ouvert && !tableau && plan.personnages.length ? el('button', { type: 'button', class: 'button secondary', onclick: () => enregistrer(changer(plan, 'gestes', -1, { qui: plan.personnages[0].id, geste: 'parler', mot: 0, mot_fin: -1, cote: 'aucun', force: 2, pourquoi: '' }), false) }, 'Ajouter un geste') : null) : null,
       ctx.peut ? refaire : null));
   }
   dessiner();
   return n;
+}
+
+// Un seul style pour tout le livre : l'agent conseille, Dany tranche. La liste vient du moteur, elle peut s'allonger.
+export function choixStyle(avis, actuel, changerStyle) {
+  return el('section', { class: 'detail-panel va-styles', 'aria-label': 'Style du film' }, el('h3', {}, 'Le style du film'),
+    el('p', { class: 'muted' }, avis.conseil ? 'Un seul style pour tout le livre. L’agent a regardé chaque page.' : 'L’agent pense qu’aucun style ne convient vraiment à ce livre. Choisis-en un pour faire le film quand même.'),
+    el('div', { class: 'va-choix' }, avis.styles.map((s) => {
+      const b = el('button', { type: 'button', class: `va-style${s.id === actuel ? ' choisi' : ''}`, 'aria-pressed': String(s.id === actuel), disabled: !changerStyle || !s.lues },
+        el('strong', {}, s.nom), el('span', { class: `va-avis ${s.id === avis.conseil ? 'conseil' : s.convient ? 'possible' : 'non'}` }, avisStyle(s, avis.conseil)),
+        el('span', {}, s.resume), s.pourquoi ? el('small', {}, `L’agent : « ${s.pourquoi} »`) : null);
+      b.addEventListener('click', () => { if (s.id !== actuel) changerStyle(s.id); });
+      return b;
+    })));
 }
 
 export async function montrerAgent(racine, { supabase, book, production, notify = () => {}, recharger = () => {} }) {
@@ -172,7 +227,7 @@ export async function montrerAgent(racine, { supabase, book, production, notify 
       if (!empreinte) racine.replaceChildren(el('section', { class: 'detail-panel' }, el('h3', {}, 'L’agent du livre animé'), el('p', { class: 'muted' }, erreur ? 'L’agent n’est pas encore installé dans la base. Ce panneau s’activera tout seul.' : 'Information indisponible pour le moment.')));
       return;
     }
-    const e = JSON.stringify([d.production?.state, d.production?.deliverables, d.production?.note, d.audio, (d.plans || []).map((x) => [x.double, x.updated_at])]);
+    const e = JSON.stringify([d.production?.state, d.production?.deliverables, d.production?.settings?.style, d.production?.note, d.audio, (d.plans || []).map((x) => [x.double, x.updated_at])]);
     if (e !== empreinte && !racine.contains(document.activeElement?.closest?.('.va-refaire input:not(:placeholder-shown)'))) { const change = empreinte && !e.startsWith(empreinte.slice(0, 12)); empreinte = e; await dessiner(d); if (change) recharger(); }
     if (enTravail(d.production?.state) && racine.isConnected) minuterie = setTimeout(lire, 8000);
   }
@@ -191,14 +246,14 @@ export async function montrerAgent(racine, { supabase, book, production, notify 
       tete.append(el('div', { class: 'va-actions' }, b, el('span', { class: 'field-note' }, !a.lancerPossible ? REFUS.audio_first : d.estimation_page ? `L’analyse coûte environ ${dollars(d.estimation_page)} par page.` : '')));
     }
     const etatPlans = el('p', { class: 'field-note' });
-    const ctx = { rpc, book: id, peut: a.corriger, relire: () => { empreinte = ''; lire(); }, resume: () => {
+    const style = styleDe(p); const ctx = { rpc, book: id, style, peut: a.corriger, relire: () => { empreinte = ''; lire(); }, resume: () => {
       const reste = d.plans.filter((x) => x.etat !== 'valide').length;
       etatPlans.textContent = reste ? `${d.plans.length - reste} double(s) page(s) validée(s) sur ${d.plans.length}.` : 'Tout est validé.';
       if (bouton) bouton.textContent = reste ? 'Tout valider et fabriquer le film' : p.state === 'succeeded' ? 'Refabriquer le film' : 'Fabriquer le film';
     } };
     let bouton = null;
     if (a.fabriquer) {
-      bouton = el('button', { type: 'button', class: 'button primary' });
+      bouton = el('button', { type: 'button', class: 'button primary', disabled: !style });
       bouton.addEventListener('click', async () => { bouton.disabled = true; if (await rpc('tourne_anime_fabriquer', { p_book: id, p_tout: true })) lire(); else bouton.disabled = false; });
       tete.append(el('div', { class: 'va-actions' }, bouton, etatPlans)); ctx.resume();
     }
@@ -206,6 +261,7 @@ export async function montrerAgent(racine, { supabase, book, production, notify 
     tete.append(el('p', { class: 'field-note' }, cout ? `Coût réel : ${dollars(cout.par_page_usd)} par page (${dollars(cout.ia_usd)} d’IA et ${dollars(cout.machine_usd)} de machine pour ${cout.pages} pages).`
       : pages && d.usd ? `Dépensé pour l’agent : ${dollars(d.usd)}, soit ${dollars(d.usd / pages)} par page.` : ''));
     const blocs = [tete];
+    if (L.style?.styles?.length) blocs.push(choixStyle(L.style, style, a.corriger ? async (v) => { if (await rpc('tourne_anime_style', { p_book: id, p_style: v })) { empreinte = ''; lire(); } } : null));
     if (L.film?.chemin) {
       const s = await supabase.storage.from(L.film.seau).createSignedUrl(L.film.chemin, 6 * 3600);
       const u = adresseSure(s?.data?.signedUrl);

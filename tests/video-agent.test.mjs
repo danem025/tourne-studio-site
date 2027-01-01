@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actions, changer, duree, GESTES, libelle, mot, muette, pagesDe, phraseCadre, phraseGeste } from '../video-agent.js';
+import { actions, avisStyle, changer, DECORS, duree, GESTES, libelle, mot, muette, pagesDe, phraseCadre, phraseGeste, phraseMoment, styleDe } from '../video-agent.js';
 
 const plan = { personnages: [{ id: 'loup', nom: 'Loup' }, { id: 'dino', nom: 'bébé Dino' }],
   gestes: [{ qui: 'loup', geste: 'reculer', mot: 2, force: 2 }], cadrages: [{ mot: 0, sujets: ['loup', 'dino'], taille: 'moyen' }] };
@@ -41,3 +41,19 @@ test('une correction ne touche pas l’original et garde l’ordre des mots', ()
   assert.equal(changer(plan, 'gestes', 0, null).gestes.length, 0);
 });
 test('les 22 gestes du moteur ont un nom', () => assert.equal(Object.keys(GESTES).length, 22));
+test('le style : choix de Dany, sinon conseil de l’agent, sinon celui d’origine', () => {
+  const avis = { deliverables: { style: { conseil: 'tableau', styles: [] } } };
+  assert.equal(styleDe({}), 'marionnettes');
+  assert.equal(styleDe(avis), 'tableau');
+  assert.equal(styleDe({ ...avis, settings: { style: 'marionnettes' } }), 'marionnettes');
+  assert.equal(styleDe({ deliverables: { style: { conseil: '', styles: [] } } }), '');
+  assert.equal(avisStyle({ id: 'x', lues: 6, ratees: 3, convient: false }, 'tableau'), 'Ne convient pas : 3 doubles pages sur 6 seraient mal rendues');
+  assert.equal(avisStyle({ id: 'tableau', lues: 6, ratees: 0, convient: true }, 'tableau'), 'Conseillé pour ce livre');
+});
+test('le décor vivant se lit en phrases, et se retire sans rien mélanger', () => {
+  const p = { ...plan, decor: [{ id: 'eau_marais', quoi: 'eau' }, { id: 'feu', quoi: 'feu' }], moments: [{ mot: 2, cible: 'feu' }, { mot: 3, cible: 'loup' }] };
+  assert.equal(phraseMoment(p, mots, p.moments[0]), '« peur » : Feu, plus fort');
+  assert.equal(phraseMoment(p, mots, p.moments[1]), '« vraiment » : Loup se crispe');
+  assert.deepEqual(changer(p, 'decor', 0, null).decor.map((d) => d.id), ['feu']);
+  assert.equal(Object.keys(DECORS).length, 8);
+});
