@@ -600,3 +600,9 @@ body.presentation .style-quitter{display:inline-flex}
 body.presentation .main-content{margin:0 auto;max-width:1360px}
 @media(max-width:1200px){.style-carte{grid-template-columns:1fr}}
 @media(max-width:600px){.style-carte{padding:14px;gap:18px}.style-blocs{grid-template-columns:1fr}.style-texte h2{font-size:22px}}
+/* Coûts : onglet « Total payé » */
+.cs-nom{display:grid;gap:1px}.cs-nom .cs-muet{margin:0;font-size:13px}
+.cs-lien-neutre{color:var(--cs-accent);font-weight:600}
+.cs-page .cs-table tfoot td{font-variant-numeric:tabular-nums}
+.cs-onglet-corps{margin-top:16px}
+@media(max-width:600px){.cs-nom{justify-items:end;text-align:right;min-width:0}}

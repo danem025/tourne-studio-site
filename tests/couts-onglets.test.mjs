@@ -75,3 +75,19 @@ assert.ok(Math.abs(k.video.commun - k.commun * 0.25) < 1e-9);
 assert.ok(Math.abs(k.video.total - (1 + k.commun * 0.25)) < 1e-9, 'vidéo : appels + part du commun');
 assert.equal(k.audio.productions, 10); assert.equal(k.video.parProduction, k.video.total);
 console.log('services OK');
+
+// Total payé : tout l'argent sorti, jamais ce qui est daté dans le futur ; outils comptés ici mais pas dans le coût d'un service.
+const { bilan } = await import('../couts-onglets.js');
+const dt = { ...dc, payments: [...ds.payments, { id: 20, paid_on: '2026-12-24', provider: 'chatgpt', kind: 'abonnement', amount_usd: 20 }, { id: 21, paid_on: '2027-01-23', provider: 'github', kind: 'depassement', amount_usd: 25 }],
+  subscriptions: [...dc.subscriptions, { provider: 'chatgpt', label: 'ChatGPT Plus', monthly_usd: 20, billing_day: 24, active: true, service: 'outils' }, { provider: 'claude', label: 'Claude', monthly_usd: null, active: true, service: 'outils' }] };
+const t = bilan(dt, '2026-12-31');
+assert.equal(t.total, 80, '35 + 25 fal + 20 ChatGPT, sans les 25 $ à venir');
+assert.equal(t.abonnement + t.credit + t.autre, t.total);
+assert.equal(Object.values(t.mois).reduce((a, b) => a + b, 0), t.total, 'les mois redonnent le total');
+assert.deepEqual(t.aVenir.map((x) => [x.date, x.montant]), [['2027-01-23', 25], ['2027-01-24', 20]]);
+assert.ok(t.manquants.includes('Claude'), 'un prix inconnu est signalé, pas compté comme zéro');
+assert.equal(calculer(dt, '2026-12-31').totalVerse, 80);
+assert.equal(bilan(dt, '2027-01-23').total, 105, 'le prélèvement compte à partir de sa date');
+assert.equal(comparer(dt, '2026-12-12').audio.total, comparer(dc, '2026-12-12').audio.total, 'les outils ne changent pas le coût d’un livre');
+assert.equal(bilan({}, '2026-12-31').total, 0);
+console.log('bilan OK');
