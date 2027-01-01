@@ -38,7 +38,8 @@ la version à jour, sinon les téléphones gardent l'ancienne app en mémoire. P
 `node lecture/preparer.mjs "Nouveau nom"`. Les images et sons des 3 livres ne se modifient pas ici.
 
 Effets (menu « Effets », `effets.js`) : la bibliothèque d'effets du Livre animé, en grille de vignettes qui s'animent au
-survol, avec filtres par catégorie, recherche et une fiche par effet. Le catalogue n'est pas écrit ici : c'est
+survol, avec filtres par catégorie, recherche, une fiche par effet et par scène (bouton « Copier l'écriture » : la forme
+que lit le validateur d'équation du moteur), et un exemple d'équation rendu (`effets/apercus/demo-equation.*`). Le catalogue n'est pas écrit ici : c'est
 `engine/video_effects/catalogue.json` du moteur (le fichier que lit le rendu), publié avec le Wiki (champ `effects`).
 Les aperçus `effets/apercus/<id>-v<version>.jpg|mp4` sont produits par `python3 -m engine.video_effects.previews` du
 moteur (option `--studio`) ; images « A Beautiful Day », Book Dash, CC BY 4.0.
