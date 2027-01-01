@@ -1,6 +1,6 @@
 Site statique du CMS Tourne Studio.
 
-Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres), `node tests/lecture.test.mjs` (app d'écoute), `node tests/effets.test.mjs` (page Effets), `node tests/prix.test.mjs` (prix par page, demandes par livre, compte des pages d’un PDF).
+Tests : `node tests/batch-intake.test.mjs` (lecture des ZIP et des lots dans le navigateur) et `node tests/couts-onglets.test.mjs` (calculs de la page Coûts), `node tests/wiki.test.mjs` (affichage du Wiki), `node tests/projets.test.mjs` (fiches des chantiers), `node tests/service.test.mjs` (services audio et vidéo, page Services), `node tests/clients.test.mjs` (choix du dépôt, page Clients, page d'un client), `node tests/accueil.test.mjs` (liste « À traiter » de l'Accueil, filtres des Livres), `node tests/lecture.test.mjs` (app d'écoute), `node tests/effets.test.mjs` (page Effets), `node tests/styles-film.test.mjs` (page Styles de film), `node tests/prix.test.mjs` (prix par page, demandes par livre, compte des pages d’un PDF).
 
 Le Wiki (menu « Wiki ») n'est pas écrit ici : son texte vit dans `docs/wiki/SERVICES.md` du dépôt du moteur et il est republié automatiquement à chaque fusion.
 
@@ -19,7 +19,7 @@ dépose ses PDF ou un ZIP, choisit les services (livre audio, livre animé ou le
 ses livres et corrige leur genre. Les choix et leurs explications sont dans `offres.js`, partagé avec la fenêtre
 « Ajouter des livres » du Studio. Base : migration `20261219180000_client_spaces.sql` du moteur.
 
-Navigation (refonte du 2026-12-19) : menu en trois groupes (Au quotidien : Accueil, Livres, Clients ; Suivi du moteur :
+Navigation (refonte du 2026-12-19) : menu en trois groupes (Au quotidien : Accueil, Livres, Clients, Styles de film ; Suivi du moteur :
 File de traitement, Journal ; Pilotage : Coûts, Prix, Services et chantiers, Wiki), bouton « Ajouter des livres » toujours en haut
 du menu, menu repliable sur téléphone. L'Accueil commence par « À traiter » (`accueil.js`, calculs purs) ; les Livres ont
 une recherche et des filtres (état, client) ; Clients = liste à gauche, fiche à onglets à droite (`?client=…&onglet=…`).
@@ -51,3 +51,12 @@ Prix (menu « Prix », `prix.js`) : prix de vente par page, coût direct et marg
 montants vivent seulement dans la base (RPC `tourne_prices`, administrateur) : ne jamais en écrire ici, ce dépôt est public, et ne
 jamais importer `prix.js` depuis `client.js` (vérifié par `tests/clients.test.mjs`). Les pages d'un PDF sont comptées dans le
 navigateur par `pages-pdf.mjs` ; le compte définitif est celui du moteur.
+
+Styles de film (menu « Styles de film », `styles-film.js`) : chaque style de livre animé avec son nom, son explication et sa vidéo de
+démo, à montrer à un éditeur ; « Présenter » masque le menu et les réglages. Textes : `docs/styles-film/styles.json` du moteur, publié avec
+le Wiki (champ `film_styles`). Vidéos : seau privé `tourne-films`, `demos/<id>.mp4`, déposées depuis la page par un administrateur
+(migration `20270101090000_film_style_demos.sql`). Ne jamais mettre ici une vidéo, une image d'un livre d'éditeur ou un prix.
+
+Coûts (`couts-onglets.js`) : s'ouvre sur « Total payé » (calcul pur `bilan`, testé) : tout l'argent réellement sorti, par
+fournisseur et par mois, sans filtre de service. Un paiement daté dans le futur est « à venir ». Le service « Outils »
+(ChatGPT, Claude) compte dans ce total, jamais dans le coût d'un livre. Base : migration `20270101120000_studio_spend_total.sql` du moteur.

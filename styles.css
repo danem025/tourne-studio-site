@@ -577,3 +577,32 @@ td.nowrap{white-space:nowrap;color:var(--muted);font-size:13px}
 @media(max-width:900px){.prix-split{grid-template-columns:1fr}.prix-colonne{position:static}}
 @media(max-width:600px){.prix-table thead{display:none}.prix-table tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.prix-table td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 2px}.prix-table td::before{content:attr(data-label);color:var(--muted)}}
 .svc-tabs button.svc-absent{color:var(--muted)}.svc-tabs button.svc-absent.actif{color:var(--ink)}
+/* Styles de film : démos à montrer à un éditeur, et mode présentation (menu et réglages masqués) */
+.style-liste{display:grid;gap:20px}
+.style-carte{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px}
+.style-media{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#15232f;display:grid;place-items:center}
+.style-media video{width:100%;height:100%;display:block}
+.style-vide{color:#dbe3e8;font-size:15px}
+.style-legende{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.style-depot{display:inline-block;position:relative;margin-top:10px;font-size:13px;font-weight:600;color:var(--brand-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.style-depot:focus-within{outline:3px solid #83c6e5;outline-offset:3px;border-radius:4px}
+.style-fichier{position:absolute;width:1px;height:1px;opacity:0}
+.style-texte h2{margin:0 0 6px;font-size:26px;line-height:1.2;color:var(--ink)}
+.style-texte p{margin:0;font-size:15px;line-height:1.55;color:var(--ink-2)}
+.style-texte .style-accroche{margin-bottom:12px;font-size:17px;font-weight:600;color:var(--ink)}
+.style-blocs{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin-top:18px}
+.style-bloc h3{margin:0 0 4px;font-size:14px;color:var(--ink)}
+.style-bloc p,.style-bloc li{font-size:14px;line-height:1.5;color:var(--ink-2)}
+.style-bloc ul{margin:0;padding-left:18px}
+.style-quitter{display:none}
+body.presentation .sidebar,body.presentation .topbar,body.presentation .prive{display:none!important}
+body.presentation .style-quitter{display:inline-flex}
+body.presentation .main-content{margin:0 auto;max-width:1360px}
+@media(max-width:1200px){.style-carte{grid-template-columns:1fr}}
+@media(max-width:600px){.style-carte{padding:14px;gap:18px}.style-blocs{grid-template-columns:1fr}.style-texte h2{font-size:22px}}
+/* Coûts : onglet « Total payé » */
+.cs-nom{display:grid;gap:1px}.cs-nom .cs-muet{margin:0;font-size:13px}
+.cs-lien-neutre{color:var(--cs-accent);font-weight:600}
+.cs-page .cs-table tfoot td{font-variant-numeric:tabular-nums}
+.cs-onglet-corps{margin-top:16px}
+@media(max-width:600px){.cs-nom{justify-items:end;text-align:right;min-width:0}}
